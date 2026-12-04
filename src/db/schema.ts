@@ -44,6 +44,7 @@ export type RescueStep = {
   cuePl: string;
   durationSec: number;
   svgPoseKey: string;
+  kind?: "WORK" | "REST";
 };
 
 // 1. users

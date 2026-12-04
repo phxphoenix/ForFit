@@ -5,6 +5,7 @@ import { drizzle, type LibSQLDatabase } from "drizzle-orm/libsql";
 import * as schema from "@/db/schema";
 import { getEnv } from "@/lib/env";
 import { runMigrations } from "@/db/migrate";
+import { seedSystemCatalog } from "@/db/seed";
 
 export type AppDb = LibSQLDatabase<typeof schema>;
 
@@ -94,6 +95,7 @@ export async function ensureDbReady(): Promise<AppDb> {
     globalCache.__forfitReadyPromise = (async () => {
       await configureSqlitePragmas(client, url);
       await runMigrations(db);
+      await seedSystemCatalog(db);
       return db;
     })();
   }

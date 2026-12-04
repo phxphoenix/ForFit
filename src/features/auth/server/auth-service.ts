@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { AppDb } from "@/db";
+import { ensureDemoSeeded } from "@/db/seed";
 import { gamificationState, userSettings, users } from "@/db/schema";
 import { ConflictError, UnauthorizedError } from "@/lib/api";
+import { getIsoWeekString } from "@/lib/dates";
 import type { AuthUserDto, LoginInput, RegisterInput } from "@/features/auth/contracts";
 import { hashPassword, verifyPassword } from "@/features/auth/server/password";
 import {
@@ -15,17 +17,6 @@ const DEMO_EMAIL = "demo@forfit.app";
 const DEMO_DISPLAY_NAME = "Konto Demo";
 const DUMMY_PASSWORD_HASH =
   "scrypt$00000000000000000000000000000000$00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000";
-
-function formatIsoWeek(date: Date): string {
-  const utc = new Date(
-    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
-  );
-  const dayNum = utc.getUTCDay() || 7;
-  utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
-  const weekNo = Math.ceil(((utc.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
-  return `${utc.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
-}
 
 export type AuthSessionResult = {
   user: AuthUserDto;
@@ -41,7 +32,7 @@ export async function registerUser(
   const nowIso = now.toISOString();
   const passwordHash = await hashPassword(input.password);
   const userId = crypto.randomUUID();
-  const currentIsoWeek = formatIsoWeek(now);
+  const currentIsoWeek = getIsoWeekString(now, "Europe/Warsaw");
 
   try {
     return await db.transaction(
@@ -168,7 +159,7 @@ export async function loginUser(
 export async function loginDemoUser(db: AppDb): Promise<AuthSessionResult> {
   const now = new Date();
   const nowIso = now.toISOString();
-  const currentIsoWeek = formatIsoWeek(now);
+  const currentIsoWeek = getIsoWeekString(now, "Europe/Warsaw");
   const generatedHash = await hashPassword(crypto.randomBytes(24).toString("hex"));
 
   return db.transaction(
@@ -246,6 +237,8 @@ export async function loginDemoUser(db: AppDb): Promise<AuthSessionResult> {
           updatedAt: nowIso,
         })
         .onConflictDoNothing();
+
+      await ensureDemoSeeded(tx as unknown as AppDb, demoUser.id);
 
       const { rawToken, expiresAt } = await createSession(
         tx as unknown as AppDb,
