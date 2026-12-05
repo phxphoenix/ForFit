@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="light"] {
+  --bg-canvas: #F7F6F2;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EFECE5;
+  --text-primary: #24302C;
+  --text-muted: #5E6D67;
+  --accent-primary: #4A7C6F;
+  --accent-warm: #C2845A;
+  --border-subtle: #DFDCD3;
+  --status-danger: #B85C52;
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #161C1A;
+  --bg-surface: #1F2724;
+  --bg-subtle: #27312D;
+  --text-primary: #EDF2EF;
+  --text-muted: #A2B1AA;
+  --accent-primary: #7BAE9F;
+  --accent-warm: #D79A71;
+  --border-subtle: #323E39;
+  --status-danger: #E07A6F;
+}
+
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-subtle: var(--bg-subtle);
+  --color-ink: var(--text-primary);
+  --color-muted: var(--text-muted);
+  --color-sage: var(--accent-primary);
+  --color-clay: var(--accent-warm);
+  --color-border-subtle: var(--border-subtle);
+  --color-danger: var(--status-danger);
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  min-height: 100dvh;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

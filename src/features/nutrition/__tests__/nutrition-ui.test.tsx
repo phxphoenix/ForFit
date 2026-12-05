@@ -1,0 +1,195 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { NutritionClient } from "@/features/nutrition/components/NutritionClient";
+import type { DailyNutritionSummaryDto } from "@/features/nutrition/contracts";
+
+const BASE_SUMMARY: DailyNutritionSummaryDto = {
+  logDate: "2026-12-04",
+  nutritionEnabled: true,
+  waterGoalMl: 2000,
+  proteinGoalG: 120,
+  totals: {
+    waterMl: 500,
+    kcal: 540,
+    proteinG: 34,
+    carbsG: 52,
+    fatG: 18,
+  },
+  hydrationEntries: [
+    {
+      id: "h-1",
+      logDate: "2026-12-04",
+      waterMl: 500,
+      createdAt: "2026-12-04T08:30:00.000Z",
+    },
+  ],
+  nutritionEntries: [
+    {
+      id: "n-1",
+      logDate: "2026-12-04",
+      kcal: 540,
+      proteinG: 34,
+      carbsG: 52,
+      fatG: 18,
+      notePl: "Owsianka z jogurtem",
+      createdAt: "2026-12-04T08:30:00.000Z",
+    },
+  ],
+};
+
+describe("NutritionClient UI (/zywienie)", () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it("renders calm Polish disabled notice with >=44px link to /ustawienia when nutritionEnabled is false", () => {
+    render(
+      <NutritionClient
+        initialSummary={{
+          ...BASE_SUMMARY,
+          nutritionEnabled: false,
+        }}
+      />
+    );
+
+    expect(
+      screen.getByText(/Moduł żywienia i nawodnienia jest wyłączony w ustawieniach/i)
+    ).toBeTruthy();
+
+    const settingsLink = screen.getByRole("link", {
+      name: /Przejdź do ustawień/i,
+    });
+    expect(settingsLink.getAttribute("href")).toBe("/ustawienia");
+    expect(settingsLink.className).toContain("min-h-11");
+
+    expect(screen.queryByRole("button", { name: "+250 ml" })).toBeNull();
+  });
+
+  it("supports 1-tap +250 ml / +500 ml hydration quick-adds and updates totals", async () => {
+    const user = userEvent.setup();
+    const updatedSummary: DailyNutritionSummaryDto = {
+      ...BASE_SUMMARY,
+      totals: {
+        ...BASE_SUMMARY.totals,
+        waterMl: 750,
+      },
+      hydrationEntries: [
+        {
+          id: "h-2",
+          logDate: "2026-12-04",
+          waterMl: 250,
+          createdAt: "2026-12-04T10:00:00.000Z",
+        },
+        ...BASE_SUMMARY.hydrationEntries,
+      ],
+    };
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ok: true, data: updatedSummary }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<NutritionClient initialSummary={BASE_SUMMARY} />);
+
+    const btn250 = screen.getByRole("button", { name: "+250 ml" });
+    const btn500 = screen.getByRole("button", { name: "+500 ml" });
+    expect(btn250.className).toContain("min-h-11");
+    expect(btn500.className).toContain("min-h-11");
+
+    await user.click(btn250);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/nutrition",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ logDate: "2026-12-04", waterMl: 250 }),
+        })
+      );
+    });
+
+    expect(screen.getByText(/750 \/ 2000 ml/)).toBeTruthy();
+  });
+
+  it("validates macro form inputs (>=16px) and submits quick macro log", async () => {
+    const user = userEvent.setup();
+    const updatedSummary: DailyNutritionSummaryDto = {
+      ...BASE_SUMMARY,
+      totals: {
+        waterMl: 500,
+        kcal: 940,
+        proteinG: 66,
+        carbsG: 92,
+        fatG: 28,
+      },
+      nutritionEntries: [
+        {
+          id: "n-2",
+          logDate: "2026-12-04",
+          kcal: 400,
+          proteinG: 32,
+          carbsG: 40,
+          fatG: 10,
+          notePl: "Koktajl białkowy",
+          createdAt: "2026-12-04T12:00:00.000Z",
+        },
+        ...BASE_SUMMARY.nutritionEntries,
+      ],
+    };
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ok: true, data: updatedSummary }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<NutritionClient initialSummary={BASE_SUMMARY} />);
+
+    const kcalInput = screen.getByLabelText("Kalorie (kcal)");
+    const proteinInput = screen.getByLabelText("Białko (g)");
+    const carbsInput = screen.getByLabelText("Węglowodany (g)");
+    const fatInput = screen.getByLabelText("Tłuszcze (g)");
+    const noteInput = screen.getByLabelText("Notatka (opcjonalnie)");
+
+    for (const input of [
+      kcalInput,
+      proteinInput,
+      carbsInput,
+      fatInput,
+      noteInput,
+    ]) {
+      expect(input.className).toContain("text-base");
+    }
+
+    // Empty submission shows Polish validation error without network call
+    const submitBtn = screen.getByRole("button", { name: /Zapisz wpis/i });
+    expect(submitBtn.className).toContain("min-h-11");
+    await user.click(submitBtn);
+    expect(screen.getByRole("alert").textContent).toMatch(/Podaj co najmniej jedną/i);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await user.type(kcalInput, "400");
+    await user.type(proteinInput, "32");
+    await user.type(carbsInput, "40");
+    await user.type(fatInput, "10");
+    await user.type(noteInput, "Koktajl białkowy");
+
+    await user.click(submitBtn);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/nutrition",
+        expect.objectContaining({
+          method: "POST",
+        })
+      );
+    });
+
+    expect(screen.getByText(/66 \/ 120 g/)).toBeTruthy();
+    expect(screen.getByText("Koktajl białkowy")).toBeTruthy();
+  });
+});
