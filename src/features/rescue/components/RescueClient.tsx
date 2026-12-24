@@ -166,8 +166,8 @@ export function RescueClient({
           </div>
           {isPlayerActive && player.routine ? (
             <p className="tabular-nums font-mono text-xs font-medium tracking-[0.06em] text-monolith-brass">
-              {player.routine.titlePl} · {player.routine.durationMinutes} min ·
-              Krok {player.stepIndex + 1} z {player.totalSteps}
+              {player.routine.titlePl} · {player.routine.durationMinutes} min ·{" "}
+              {player.totalSteps} etapów
             </p>
           ) : null}
         </div>

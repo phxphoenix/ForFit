@@ -211,10 +211,13 @@ export function QuickSwapSheet({
                     className={`flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas p-3 text-left transition-colors hover:border-brass hover:bg-subtle/70 ${FOCUS_RING_CLASS}`}
                   >
                     {media ? (
-                      <div className="h-14 w-20 shrink-0 overflow-hidden rounded-[2px] border border-brass/70 bg-basalt">
+                      <div
+                        aria-hidden="true"
+                        className="h-14 w-20 shrink-0 overflow-hidden rounded-[2px] border border-brass/70 bg-basalt"
+                      >
                         <img
                           src={media.posterSrc}
-                          alt={media.altPl}
+                          alt=""
                           className="h-full w-full object-cover object-[center_22%]"
                         />
                       </div>

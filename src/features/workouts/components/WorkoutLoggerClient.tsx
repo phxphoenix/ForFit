@@ -947,7 +947,7 @@ export function WorkoutLoggerClient({
                     className="rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-surface p-4 shadow-[var(--ui-shadow-sm)] sm:p-5"
                   >
                     {/* Exercise Header */}
-                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline pb-3.5">
+                    <div className="flex flex-col gap-3 border-b border-hairline pb-3.5 sm:flex-row sm:items-start sm:justify-between">
                       <div className="flex min-w-0 flex-1 items-start gap-3">
                         {media ? (
                           <button
