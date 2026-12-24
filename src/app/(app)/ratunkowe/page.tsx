@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ensureDbReady } from "@/db";
 import { getSessionUser } from "@/features/auth/server/session";
@@ -5,6 +6,10 @@ import { RescueClient } from "@/features/rescue/components/RescueClient";
 import { listRescueRoutines } from "@/features/rescue/server/rescue-service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Komnata Oddechu — Sesje ratunkowe | ForFit",
+};
 
 type RatunkowePageProps = {
   searchParams?: Promise<{ slug?: string }>;
