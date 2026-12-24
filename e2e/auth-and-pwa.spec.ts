@@ -22,8 +22,8 @@ test.describe("Auth, PWA Manifest, Service Worker & iOS Ergonomics", () => {
     expect(manifestJson.display).toBe("standalone");
     expect(manifestJson.lang).toBe("pl");
     expect(manifestJson.name).toBe("ForFit — Spokojny rytm ruchu");
-    expect(manifestJson.background_color).toBe("#F7F6F2");
-    expect(manifestJson.theme_color).toBe("#4A7C6F");
+    expect(manifestJson.background_color).toBe("#F3EDE2");
+    expect(manifestJson.theme_color).toBe("#1E3A63");
     expect(Array.isArray(manifestJson.icons)).toBe(true);
     expect(manifestJson.icons.length).toBeGreaterThanOrEqual(3);
 

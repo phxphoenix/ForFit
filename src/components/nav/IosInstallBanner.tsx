@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { Share, Smartphone, X } from "lucide-react";
+import { FOCUS_RING_CLASS } from "@/components/ui/theme-constants";
 
 const DISMISSED_STORAGE_KEY = "forfit.iosInstallDismissed";
 const bannerListeners = new Set<() => void>();
@@ -79,25 +80,32 @@ export function IosInstallBanner() {
   return (
     <aside
       aria-label="Instalacja aplikacji na ekranie początkowym iPhone"
-      className="rounded-3xl border border-sage/35 bg-surface p-4 shadow-sm"
+      className="rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-surface p-4 shadow-[var(--ui-shadow-sm)]"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sage/15 text-sage">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--ui-radius-sm)] border border-primary/25 bg-accent-soft text-primary">
             <Smartphone className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="flex flex-col gap-1">
-            <h2 className="text-sm font-semibold text-ink">
+            <h2 className="font-display text-sm font-bold tracking-[-0.01em] text-ink">
               Dodaj do ekranu początkowego na iPhone
             </h2>
             <p className="text-xs leading-relaxed text-muted">
               Stuknij{" "}
-              <span className="inline-flex items-center gap-1 font-medium text-ink">
-                <Share className="inline h-3.5 w-3.5 text-sage" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1 font-semibold text-ink">
+                <Share
+                  className="inline h-3.5 w-3.5 text-primary"
+                  aria-hidden="true"
+                />
                 Udostępnij
               </span>{" "}
-              &rarr; <span className="font-medium text-ink">Dodaj do ekranu początkowego</span>, aby
-              korzystać na pełnym ekranie oraz otrzymywać spokojne powiadomienia Web Push.
+              &rarr;{" "}
+              <span className="font-semibold text-ink">
+                Dodaj do ekranu początkowego
+              </span>
+              , aby korzystać na pełnym ekranie oraz otrzymywać spokojne
+              powiadomienia Web Push.
             </p>
           </div>
         </div>
@@ -106,7 +114,7 @@ export function IosInstallBanner() {
           type="button"
           onClick={handleDismiss}
           aria-label="Zamknij wskazówkę instalacji"
-          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-canvas text-muted transition-colors hover:text-ink"
+          className={`inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border border-border-subtle bg-canvas text-muted transition-colors hover:border-primary hover:text-ink ${FOCUS_RING_CLASS}`}
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>

@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { BRAND_HEX } from "@/components/ui/theme-constants";
 
 export function generateImageMetadata() {
   return [
@@ -22,8 +23,8 @@ export default async function Icon({
 }) {
   const resolvedId = await id;
   const dimension = resolvedId === "192" ? 192 : 512;
-  const radius = Math.round(dimension * 0.22);
-  const svgSize = Math.round(dimension * 0.62);
+  const radius = Math.round(dimension * 0.18);
+  const svgSize = Math.round(dimension * 0.68);
 
   return new ImageResponse(
     (
@@ -34,29 +35,40 @@ export default async function Icon({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: "#4A7C6F",
+          backgroundColor: BRAND_HEX.lightPrimary,
           borderRadius: `${radius}px`,
         }}
       >
         <svg
           width={svgSize}
           height={svgSize}
-          viewBox="0 0 64 64"
+          viewBox="0 0 40 40"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
         >
-          <path
-            d="M49 15C34 15 21 24 18 41C17.4 44.3 17.8 47.4 18.6 50C21.2 50.8 24.3 51.2 27.6 50.6C44.6 47.6 53 34.6 53 19.6C53 17.9 51.2 15 49 15Z"
-            fill="#F7F6F2"
-            fillOpacity="0.96"
+          <rect
+            x="2"
+            y="2"
+            width="36"
+            height="36"
+            rx="3"
+            stroke={BRAND_HEX.iconBrassStroke}
+            strokeWidth="1.6"
           />
           <path
-            d="M16 49C23 39 33 30 45 23"
-            stroke="#4A7C6F"
-            strokeWidth="4.2"
-            strokeLinecap="round"
+            d="M10 34V20a10 10 0 0 1 20 0v14"
+            stroke={BRAND_HEX.iconGlyph}
+            strokeWidth="2.2"
           />
-          <circle cx="20" cy="20" r="5" fill="#C2845A" />
+          <line
+            x1="8"
+            y1="29"
+            x2="32"
+            y2="12"
+            stroke={BRAND_HEX.iconSunBeam}
+            strokeWidth="2.2"
+          />
+          <circle cx="20" cy="18" r="3" fill={BRAND_HEX.iconSunBeam} />
         </svg>
       </div>
     ),
