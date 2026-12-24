@@ -3,8 +3,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createTestDb, type TestDbHandle } from "@/db/test-helpers";
 import { hydrationLogs, nutritionLogs, userSettings, users } from "@/db/schema";
-import { ValidationError } from "@/lib/api";
+import { NotFoundError, ValidationError } from "@/lib/api";
 import {
+  deleteNutritionOrHydrationEntry,
   getDailyNutritionSummary,
   logNutritionOrHydration,
 } from "@/features/nutrition/server/nutrition-service";
@@ -218,5 +219,86 @@ describe("Nutrition & Hydration Service (S9)", () => {
     expect(reenabledSummary.nutritionEnabled).toBe(true);
     expect(reenabledSummary.totals.waterMl).toBe(500);
     expect(reenabledSummary.totals.kcal).toBe(450);
+  });
+
+  it("deletes a single user-owned hydration or nutrition entry, recomputes totals, and rejects cross-user/missing IDs with NotFoundError (AC-12)", async () => {
+    const userA = await createUser(handle.db, "undo-a@forfit.pl");
+    const userB = await createUser(handle.db, "undo-b@forfit.pl");
+    const targetDate = "2026-12-04";
+
+    await logNutritionOrHydration(handle.db, userA, {
+      logDate: targetDate,
+      waterMl: 250,
+    });
+    const afterWater = await logNutritionOrHydration(handle.db, userA, {
+      logDate: targetDate,
+      waterMl: 500,
+    });
+    const afterMacros = await logNutritionOrHydration(handle.db, userA, {
+      logDate: targetDate,
+      kcal: 420,
+      proteinG: 30,
+      carbsG: 40,
+      fatG: 12,
+      notePl: "Skyr",
+    });
+
+    const hydrationToDelete = afterWater.hydrationEntries.find(
+      (e) => e.waterMl === 500
+    )!;
+    const nutritionToDelete = afterMacros.nutritionEntries[0]!;
+
+    // Cross-user IDOR attempt must throw NotFoundError and leave rows intact
+    await expect(
+      deleteNutritionOrHydrationEntry(handle.db, userB, {
+        kind: "hydration",
+        id: hydrationToDelete.id,
+        logDate: targetDate,
+      })
+    ).rejects.toBeInstanceOf(NotFoundError);
+
+    await expect(
+      deleteNutritionOrHydrationEntry(handle.db, userB, {
+        kind: "nutrition",
+        id: nutritionToDelete.id,
+        logDate: targetDate,
+      })
+    ).rejects.toBeInstanceOf(NotFoundError);
+
+    // Unknown ID must throw NotFoundError
+    await expect(
+      deleteNutritionOrHydrationEntry(handle.db, userA, {
+        kind: "hydration",
+        id: "non-existent-id",
+      })
+    ).rejects.toBeInstanceOf(NotFoundError);
+
+    // Own hydration deletion recomputes totals cleanly
+    const afterDeleteHydration = await deleteNutritionOrHydrationEntry(
+      handle.db,
+      userA,
+      {
+        kind: "hydration",
+        id: hydrationToDelete.id,
+      }
+    );
+    expect(afterDeleteHydration.totals.waterMl).toBe(250);
+    expect(afterDeleteHydration.hydrationEntries).toHaveLength(1);
+    expect(afterDeleteHydration.nutritionEntries).toHaveLength(1);
+
+    // Own nutrition deletion recomputes totals cleanly
+    const afterDeleteNutrition = await deleteNutritionOrHydrationEntry(
+      handle.db,
+      userA,
+      {
+        kind: "nutrition",
+        id: nutritionToDelete.id,
+        logDate: targetDate,
+      }
+    );
+    expect(afterDeleteNutrition.totals.kcal).toBe(0);
+    expect(afterDeleteNutrition.totals.proteinG).toBe(0);
+    expect(afterDeleteNutrition.nutritionEntries).toHaveLength(0);
+    expect(afterDeleteNutrition.totals.waterMl).toBe(250);
   });
 });

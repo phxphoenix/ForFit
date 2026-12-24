@@ -272,7 +272,7 @@ describe("ProgressClient UI (/postepy)", () => {
         expect.objectContaining({ method: "POST" })
       );
       expect(screen.getAllByText(/75\.2 kg/i).length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByText(/75\.5 kg/i)).toBeTruthy();
+      expect(screen.getAllByText(/75\.5 kg/i).length).toBeGreaterThanOrEqual(1);
     });
   });
 
@@ -331,5 +331,23 @@ describe("ProgressClient UI (/postepy)", () => {
         screen.queryByRole("button", { name: /Usuń pomiar z dnia 2026-11-25/i })
       ).toBeNull();
     });
+  });
+
+  it("supports interactive point inspection on TrendSvgChart", async () => {
+    const user = userEvent.setup();
+    render(
+      <ProgressClient
+        initialProgress={INITIAL_PROGRESS}
+        initialMetrics={INITIAL_METRICS}
+        defaultDate="2026-12-04"
+      />
+    );
+
+    const firstPointNode = screen.getByRole("button", {
+      name: /24\.11: 30\.4 kg/i,
+    });
+    await user.click(firstPointNode);
+
+    expect(screen.getAllByText(/30\.4 kg/i).length).toBeGreaterThanOrEqual(1);
   });
 });

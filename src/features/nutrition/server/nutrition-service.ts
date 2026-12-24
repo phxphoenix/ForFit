@@ -3,13 +3,15 @@ import { and, desc, eq } from "drizzle-orm";
 import type { AppDb } from "@/db";
 import { hydrationLogs, nutritionLogs } from "@/db/schema";
 import { getUserSettings } from "@/features/settings/server/settings-service";
-import { ValidationError, zodErrorToFieldErrors } from "@/lib/api";
+import { NotFoundError, ValidationError, zodErrorToFieldErrors } from "@/lib/api";
 import { getLocalDateString } from "@/lib/dates";
 import {
   IsoDateSchema,
+  NutritionDeleteInputSchema,
   NutritionLogInputSchema,
   type DailyNutritionSummaryDto,
   type HydrationEntryDto,
+  type NutritionDeleteInput,
   type NutritionEntryDto,
   type NutritionLogInput,
 } from "@/features/nutrition/contracts";
@@ -190,4 +192,41 @@ export async function logNutritionOrHydration(
   );
 
   return getDailyNutritionSummary(db, userId, logDate);
+}
+
+/**
+ * Deletes a single user-owned hydration or nutrition entry and returns the
+ * recomputed daily summary. Throws NotFoundError (404) if no matching row
+ * exists for this userId (preventing cross-user IDOR).
+ */
+export async function deleteNutritionOrHydrationEntry(
+  db: AppDb,
+  userId: string,
+  input: NutritionDeleteInput
+): Promise<DailyNutritionSummaryDto> {
+  const parsed = NutritionDeleteInputSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new ValidationError(
+      "Sprawdź poprawność żądania usunięcia wpisu.",
+      zodErrorToFieldErrors(parsed.error)
+    );
+  }
+
+  const { kind, id, logDate } = parsed.data;
+  const table = kind === "hydration" ? hydrationLogs : nutritionLogs;
+
+  const deletedRows = await db
+    .delete(table)
+    .where(and(eq(table.id, id), eq(table.userId, userId)))
+    .returning({
+      id: table.id,
+      logDate: table.logDate,
+    });
+
+  if (deletedRows.length === 0) {
+    throw new NotFoundError("Nie znaleziono wpisu do usunięcia.");
+  }
+
+  const targetDate = logDate ?? deletedRows[0]!.logDate;
+  return getDailyNutritionSummary(db, userId, targetDate);
 }
