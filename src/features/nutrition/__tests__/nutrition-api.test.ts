@@ -266,6 +266,16 @@ describe("Nutrition API Route Handler (S9)", () => {
     );
     expect(invalidRes.status).toBe(400);
 
+    // Overlong ID (> 128 chars) -> 400
+    const overlongIdRes = await nutritionDelete(
+      new Request("http://localhost/api/nutrition", {
+        method: "DELETE",
+        headers: { "content-type": "application/json", cookie: cookieA },
+        body: JSON.stringify({ kind: "hydration", id: "x".repeat(129) }),
+      })
+    );
+    expect(overlongIdRes.status).toBe(400);
+
     // Cross-user attempt -> 404
     const crossUserRes = await nutritionDelete(
       new Request("http://localhost/api/nutrition", {

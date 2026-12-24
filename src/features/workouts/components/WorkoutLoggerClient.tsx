@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeftRight,
@@ -90,6 +97,16 @@ type LightboxState = {
   media: ExerciseMediaEntry;
   exercise: ExerciseDto;
 };
+
+function prefersReducedMotion(): boolean {
+  if (
+    typeof window === "undefined" ||
+    typeof window.matchMedia !== "function"
+  ) {
+    return true;
+  }
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 function makeClientId(prefix: string): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -240,8 +257,32 @@ export function WorkoutLoggerClient({
   } | null>(null);
 
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
-  const [isLightboxPlaying, setIsLightboxPlaying] = useState(true);
+  const [isLightboxPlaying, setIsLightboxPlaying] = useState(false);
   const lightboxVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const video = lightboxVideoRef.current;
+    if (!lightbox || !video) {
+      return;
+    }
+
+    if (prefersReducedMotion()) {
+      return;
+    }
+
+    const playPromise = video.play?.();
+    if (playPromise && typeof playPromise.then === "function") {
+      playPromise
+        .then(() => setIsLightboxPlaying(true))
+        .catch(() => setIsLightboxPlaying(false));
+    }
+
+    return () => {
+      if (!video.paused) {
+        video.pause?.();
+      }
+    };
+  }, [lightbox]);
 
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const [exerciseSearch, setExerciseSearch] = useState("");
@@ -329,28 +370,31 @@ export function WorkoutLoggerClient({
   );
 
   function openLightbox(media: ExerciseMediaEntry, exercise: ExerciseDto) {
-    setIsLightboxPlaying(true);
+    setIsLightboxPlaying(false);
     setLightbox({ media, exercise });
   }
 
   function handleToggleLightboxVideo() {
-    const nextPlaying = !isLightboxPlaying;
-    setIsLightboxPlaying(nextPlaying);
     const videoEl = lightboxVideoRef.current;
     if (!videoEl) {
       return;
     }
+    if (isLightboxPlaying) {
+      videoEl.pause?.();
+      setIsLightboxPlaying(false);
+      return;
+    }
     try {
-      if (nextPlaying) {
-        const playResult = videoEl.play?.();
-        if (playResult && typeof playResult.catch === "function") {
-          void playResult.catch(() => {});
-        }
+      const playResult = videoEl.play?.();
+      if (playResult && typeof playResult.then === "function") {
+        playResult
+          .then(() => setIsLightboxPlaying(true))
+          .catch(() => setIsLightboxPlaying(false));
       } else {
-        videoEl.pause?.();
+        setIsLightboxPlaying(true);
       }
     } catch {
-      // Non-blocking fallback for environments without media playback
+      setIsLightboxPlaying(false);
     }
   }
 
@@ -1833,8 +1877,9 @@ export function WorkoutLoggerClient({
                 loop
                 muted
                 playsInline
-                autoPlay
                 preload="metadata"
+                onPlay={() => setIsLightboxPlaying(true)}
+                onPause={() => setIsLightboxPlaying(false)}
                 aria-label={lightbox.media.altPl}
                 className="aspect-video w-full object-cover"
               />

@@ -99,6 +99,11 @@ describe("NutritionClient UI (/zywienie)", () => {
     const btn500 = screen.getByRole("button", { name: "+500 ml" });
     expect(btn250.className).toContain("min-h-11");
     expect(btn500.className).toContain("min-h-11");
+    // No redundant Plus icon next to "+250 ml" / "+500 ml" text
+    expect(btn250.querySelector("svg")).toBeNull();
+    expect(btn500.querySelector("svg")).toBeNull();
+    // Correct Polish pluralization for 1 entry
+    expect(screen.getAllByText("1 wpis")).toHaveLength(2);
 
     await user.click(btn250);
 
@@ -113,6 +118,7 @@ describe("NutritionClient UI (/zywienie)", () => {
     });
 
     expect(screen.getByText(/750 \/ 2000 ml/)).toBeTruthy();
+    expect(screen.getByText("2 wpisy")).toBeTruthy();
   });
 
   it("validates macro form inputs (>=16px) and submits quick macro log", async () => {
@@ -273,6 +279,7 @@ describe("NutritionClient UI (/zywienie)", () => {
     });
 
     expect(screen.getByText(/0 \/ 2000 ml/)).toBeTruthy();
+    expect(screen.getByText("0 wpisów")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toMatch(/Cofnięto/i);
     expect((undoWaterBtn as HTMLButtonElement).disabled).toBe(true);
 

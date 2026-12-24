@@ -5,7 +5,6 @@ import {
   Droplets,
   Flame,
   Info,
-  Plus,
   RotateCcw,
   Settings,
   Trash2,
@@ -65,6 +64,19 @@ function formatDatePl(isoDate: string): string {
   } catch {
     return isoDate;
   }
+}
+
+function formatEntryCountPl(count: number): string {
+  const abs = Math.abs(Math.trunc(count));
+  const mod10 = abs % 10;
+  const mod100 = abs % 100;
+  if (abs === 1) {
+    return `${abs} wpis`;
+  }
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return `${abs} wpisy`;
+  }
+  return `${abs} wpisów`;
 }
 
 function parseOptionalInt(raw: string): number | undefined {
@@ -474,7 +486,6 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                 onClick={() => void handleQuickWater(250)}
                 className="flex-1 tabular-nums"
               >
-                <Plus className="h-4 w-4" aria-hidden="true" />
                 +250 ml
               </ActionButton>
               <ActionButton
@@ -484,7 +495,6 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                 onClick={() => void handleQuickWater(500)}
                 className="flex-1 tabular-nums"
               >
-                <Plus className="h-4 w-4" aria-hidden="true" />
                 +500 ml
               </ActionButton>
               <ActionButton
@@ -506,7 +516,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                   Dzisiejsze porcje wody
                 </h3>
                 <span className="font-mono text-xs text-muted tabular-nums">
-                  {summary.hydrationEntries.length} wpisy
+                  {formatEntryCountPl(summary.hydrationEntries.length)}
                 </span>
               </div>
               {summary.hydrationEntries.length === 0 ? (
@@ -805,7 +815,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                   Posiłki i makroskładniki
                 </h3>
                 <span className="font-mono text-xs text-muted tabular-nums">
-                  {summary.nutritionEntries.length} wpisy
+                  {formatEntryCountPl(summary.nutritionEntries.length)}
                 </span>
               </div>
               {summary.nutritionEntries.length === 0 ? (

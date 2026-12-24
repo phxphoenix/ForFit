@@ -333,9 +333,9 @@ describe("ProgressClient UI (/postepy)", () => {
     });
   });
 
-  it("supports interactive point inspection on TrendSvgChart", async () => {
+  it("supports interactive point inspection via >=44px TrendSvgChart selector buttons with zero SVG role=button nodes and left-aligned PR label", async () => {
     const user = userEvent.setup();
-    render(
+    const { container } = render(
       <ProgressClient
         initialProgress={INITIAL_PROGRESS}
         initialMetrics={INITIAL_METRICS}
@@ -343,11 +343,27 @@ describe("ProgressClient UI (/postepy)", () => {
       />
     );
 
-    const firstPointNode = screen.getByRole("button", {
+    // No tiny scaled SVG <g role="button"> hit targets (DEF-1)
+    expect(container.querySelectorAll('svg [role="button"]')).toHaveLength(0);
+
+    // PR dashed-line label is left-aligned away from the final data point
+    const prLabels = Array.from(container.querySelectorAll("svg text")).filter(
+      (el) => (el.textContent ?? "").startsWith("PR ")
+    );
+    expect(prLabels.length).toBeGreaterThanOrEqual(1);
+    for (const label of prLabels) {
+      expect(label.getAttribute("text-anchor")).toBe("start");
+    }
+
+    const firstPointBtn = screen.getByRole("button", {
       name: /24\.11: 30\.4 kg/i,
     });
-    await user.click(firstPointNode);
+    expect(firstPointBtn.className).toContain("min-h-11");
+    expect(firstPointBtn.getAttribute("aria-pressed")).toBe("false");
 
+    await user.click(firstPointBtn);
+
+    expect(firstPointBtn.getAttribute("aria-pressed")).toBe("true");
     expect(screen.getAllByText(/30\.4 kg/i).length).toBeGreaterThanOrEqual(1);
   });
 });

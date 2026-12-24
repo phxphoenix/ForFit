@@ -75,6 +75,13 @@ export function RestTimerBar({ timer }: RestTimerBarProps) {
           <circle
             cx="200"
             cy="200"
+            r="66"
+            fill="var(--ui-monolith-deep)"
+            fillOpacity="0.72"
+          />
+          <circle
+            cx="200"
+            cy="200"
             r="74"
             fill="none"
             stroke="var(--ui-monolith-brass)"
@@ -105,17 +112,21 @@ export function RestTimerBar({ timer }: RestTimerBarProps) {
           />
         </svg>
 
-        <div
-          aria-live="polite"
-          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-4 text-center"
-        >
-          <span className="tabular-nums font-mono text-[clamp(1.75rem,4vw,2.35rem)] font-semibold leading-none tracking-[-0.03em] text-monolith-fg drop-shadow-[0_2px_12px_rgb(10_18_32/0.8)]">
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4 text-center">
+          <span className="tabular-nums font-mono text-[1.35rem] font-semibold leading-none tracking-[-0.03em] text-monolith-fg sm:text-[1.55rem]">
             {formatMmSs(timer.remainingSec)}
           </span>
-          <span className="mt-1.5 max-w-[11rem] font-mono text-[0.68rem] font-medium uppercase tracking-[0.09em] text-monolith-brass drop-shadow-[0_1px_8px_rgb(10_18_32/0.85)]">
-            {statusLabel}
-          </span>
         </div>
+      </div>
+
+      {/* Timer status strip on solid dark basalt surface */}
+      <div
+        aria-live="polite"
+        className="flex min-h-10 items-center justify-center rounded-[2px] border border-monolith-line bg-monolith-deep/85 px-3 py-2 text-center"
+      >
+        <span className="font-mono text-xs font-semibold uppercase tracking-[0.09em] text-monolith-brass">
+          {statusLabel}
+        </span>
       </div>
 
       {/* Primary Controls */}

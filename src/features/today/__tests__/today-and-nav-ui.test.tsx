@@ -374,11 +374,14 @@ describe("BottomTabBar, IosInstallBanner & TodayClient UI (S10)", () => {
         'img[src="/assets/generated/forma-sanctuary-rescue.jpg"]'
       )
     ).not.toBeNull();
-    expect(
-      container.querySelector(
-        'img[src="/assets/generated/scarpa-cistern-basin.jpg"]'
-      )
-    ).not.toBeNull();
+    const cisternImg = container.querySelector(
+      'img[src="/assets/generated/scarpa-cistern-basin.jpg"]'
+    );
+    expect(cisternImg).not.toBeNull();
+    expect(cisternImg?.className).toContain("object-cover");
+    expect(cisternImg?.className).not.toContain("object-fill");
+    expect(screen.getByRole("button", { name: "+250 ml" }).querySelector("svg")).toBeNull();
+    expect(screen.getByRole("button", { name: "+500 ml" }).querySelector("svg")).toBeNull();
     expect(
       screen.getByRole("heading", { name: /Nawodnienie i białko/i })
     ).toBeTruthy();

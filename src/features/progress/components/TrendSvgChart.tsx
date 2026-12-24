@@ -197,7 +197,7 @@ export function TrendSvgChart({
           ) : null}
         </div>
         <span className="font-mono text-[11px] text-muted">
-          Kliknij punkt na krzywej, aby sprawdzić wpis
+          Wybierz datę poniżej lub punkt na krzywej
         </span>
       </div>
 
@@ -259,9 +259,9 @@ export function TrendSvgChart({
                 strokeOpacity="0.85"
               />
               <text
-                x={width - padRight}
-                y={peakY - 5}
-                textAnchor="end"
+                x={padLeft + 4}
+                y={Math.max(12, peakY - 8)}
+                textAnchor="start"
                 fill="var(--ui-viz-5)"
                 fontSize="10"
                 className="font-mono font-semibold tabular-nums"
@@ -312,25 +312,15 @@ export function TrendSvgChart({
             />
           ) : null}
 
-          {/* Interactive nodes */}
+          {/* Visual nodes (pointer hover/click for desktop; keyboard & mobile use min-h-11 buttons below) */}
           {primaryCoords.map((c) => {
             const isSelected = c.idx === activeIdx;
             return (
               <g
                 key={c.pt.id ?? c.idx}
-                role="button"
-                tabIndex={0}
-                aria-label={`${c.pt.label}: ${formatValue(c.pt.value)} ${unit}`}
                 onClick={() => setSelectedIndex(c.idx)}
                 onMouseEnter={() => setSelectedIndex(c.idx)}
-                onFocus={() => setSelectedIndex(c.idx)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setSelectedIndex(c.idx);
-                  }
-                }}
-                className={`cursor-pointer ${FOCUS_RING_CLASS}`}
+                className="cursor-pointer"
               >
                 <circle cx={c.x} cy={c.y} r="12" fill="transparent" />
                 {isSelected ? (
@@ -401,6 +391,33 @@ export function TrendSvgChart({
             </text>
           ) : null}
         </svg>
+      </div>
+
+      {/* Accessible >=44px point selector buttons for mobile & keyboard */}
+      <div
+        role="group"
+        aria-label="Wybór punktu na wykresie"
+        className="flex flex-wrap gap-2"
+      >
+        {primaryCoords.map((c) => {
+          const isSelected = c.idx === activeIdx;
+          return (
+            <button
+              key={`btn-${c.pt.id ?? c.idx}`}
+              type="button"
+              aria-pressed={isSelected}
+              aria-label={`${c.pt.label}: ${formatValue(c.pt.value)} ${unit}`}
+              onClick={() => setSelectedIndex(c.idx)}
+              className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border px-3 font-mono text-xs tabular-nums transition-colors ${
+                isSelected
+                  ? "border-brass bg-accent-soft font-semibold text-primary"
+                  : "border-hairline bg-canvas text-muted hover:border-brass hover:text-ink"
+              } ${FOCUS_RING_CLASS}`}
+            >
+              {c.pt.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Legend with shape & stroke cues */}

@@ -13,7 +13,6 @@ import {
   Dumbbell,
   HeartHandshake,
   Play,
-  Plus,
   Sparkles,
 } from "lucide-react";
 import {
@@ -720,7 +719,7 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                       src={GENERATED_ASSETS.scarpaCisternBasin}
                       alt=""
                       aria-hidden="true"
-                      className="absolute inset-0 h-full w-full object-fill"
+                      className="absolute inset-0 h-full w-full object-cover"
                     />
 
                     {/* Recessed water cavity with translucent water & brass goal line */}
@@ -826,7 +825,6 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                     onClick={() => void handleQuickWater(250)}
                     className="tabular-nums"
                   >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
                     +250 ml
                   </ActionButton>
                   <ActionButton
@@ -835,7 +833,6 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                     onClick={() => void handleQuickWater(500)}
                     className="tabular-nums"
                   >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
                     +500 ml
                   </ActionButton>
                 </div>
