@@ -3,6 +3,15 @@
 import { useEffect, useState } from "react";
 import { ArrowLeftRight, X } from "lucide-react";
 import {
+  ActionButton,
+  EditorialBadge,
+  StatusBanner,
+} from "@/components/ui/editorial-primitives";
+import {
+  FOCUS_RING_CLASS,
+  resolveExerciseMedia,
+} from "@/components/ui/theme-constants";
+import {
   EQUIPMENT_LABELS_PL,
   PRIMARY_MUSCLE_LABELS_PL,
   type ExerciseDto,
@@ -31,7 +40,7 @@ type SwapApiResponse =
     };
 
 /**
- * 1-tap biomechanical Quick Swap bottom sheet ("Maszyna zajęta? Zamień").
+ * 1-tap biomechanical Quick Swap sheet ("Maszyna zajęta? Zamień").
  */
 export function QuickSwapSheet({
   exerciseId,
@@ -123,7 +132,7 @@ export function QuickSwapSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 backdrop-blur-[2px] sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-monolith-deep/65 p-0 sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -134,23 +143,23 @@ export function QuickSwapSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby="quick-swap-title"
-        className="w-full max-w-xl rounded-t-3xl border border-border-subtle bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-3xl"
+        className="w-full max-w-xl rounded-t-[var(--ui-radius-lg)] border border-hairline border-t-2 border-t-brass bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink shadow-[var(--ui-shadow-lg)] sm:rounded-[var(--ui-radius-sm)] sm:pb-6"
       >
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-sage">
+        <div className="mb-4 flex items-start justify-between gap-3 border-b border-hairline pb-3.5">
+          <div className="min-w-0">
+            <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-terracotta">
               Szybka zamiana
             </p>
             <h2
               id="quick-swap-title"
-              className="text-lg font-semibold text-ink"
+              className="mt-0.5 font-display text-xl font-bold tracking-[-0.02em] text-ink"
             >
               Maszyna zajęta? Wybierz zamiennik
             </h2>
             {sourceExercise ? (
-              <p className="mt-0.5 text-sm text-muted">
+              <p className="mt-1 text-sm text-muted">
                 Zamiast:{" "}
-                <span className="font-medium text-ink">
+                <span className="font-semibold text-ink">
                   {sourceExercise.namePl}
                 </span>{" "}
                 ({EQUIPMENT_LABELS_PL[sourceExercise.equipment]})
@@ -162,65 +171,84 @@ export function QuickSwapSheet({
             type="button"
             onClick={onClose}
             aria-label="Zamknij okno zamiany ćwiczenia"
-            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-subtle text-ink hover:bg-subtle/80"
+            className={`inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border border-border-subtle bg-canvas text-muted transition-colors hover:border-primary hover:text-ink ${FOCUS_RING_CLASS}`}
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
         {loading ? (
-          <div className="rounded-2xl border border-border-subtle bg-subtle/60 px-4 py-8 text-center text-sm text-muted">
+          <div className="rounded-[var(--ui-radius-sm)] border border-hairline bg-subtle px-4 py-8 text-center font-mono text-xs uppercase tracking-[0.08em] text-muted">
             Szukam pasujących zamienników...
           </div>
         ) : errorMsg ? (
-          <div className="flex flex-col items-center gap-3 rounded-2xl border border-danger/30 bg-danger/10 p-4 text-center">
-            <p className="text-sm text-danger">{errorMsg}</p>
-            <button
-              type="button"
+          <StatusBanner tone="danger" className="flex-col items-center text-center">
+            <p className="text-sm">{errorMsg}</p>
+            <ActionButton
+              variant="primary"
               onClick={() => setRetryToken((v) => v + 1)}
-              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-sage px-4 text-sm font-medium text-white"
             >
               Spróbuj ponownie
-            </button>
-          </div>
+            </ActionButton>
+          </StatusBanner>
         ) : alternatives.length === 0 ? (
-          <div className="rounded-2xl border border-border-subtle bg-subtle/60 px-4 py-6 text-center text-sm text-muted">
+          <div className="rounded-[var(--ui-radius-sm)] border border-hairline bg-subtle px-4 py-6 text-center text-sm text-muted">
             Brak dostępnych zamienników na innym sprzęcie dla tego wzorca ruchu.
           </div>
         ) : (
           <ul className="flex max-h-[60dvh] flex-col gap-2.5 overflow-y-auto pr-0.5">
-            {alternatives.map((alt) => (
-              <li key={alt.id}>
-                <button
-                  type="button"
-                  onClick={() => onSelect(alt)}
-                  className="flex min-h-11 w-full items-center gap-3 rounded-2xl border border-border-subtle bg-canvas p-3 text-left transition-colors hover:border-sage hover:bg-subtle/60"
-                >
-                  <ExerciseIllustration
-                    svgPoseKey={alt.svgPoseKey}
-                    titlePl={alt.namePl}
-                    className="h-14 w-16 shrink-0"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-ink">
-                      {alt.namePl}
-                    </p>
-                    <div className="mt-1 flex flex-wrap gap-1.5">
-                      <span className="rounded-lg bg-sage/15 px-2 py-0.5 text-xs font-medium text-sage">
-                        {EQUIPMENT_LABELS_PL[alt.equipment]}
-                      </span>
-                      <span className="rounded-lg bg-subtle px-2 py-0.5 text-xs text-muted">
-                        {PRIMARY_MUSCLE_LABELS_PL[alt.primaryMuscle]}
-                      </span>
+            {alternatives.map((alt) => {
+              const media = resolveExerciseMedia({
+                slug: alt.slug,
+                namePl: alt.namePl,
+                svgPoseKey: alt.svgPoseKey,
+              });
+              return (
+                <li key={alt.id}>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(alt)}
+                    className={`flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas p-3 text-left transition-colors hover:border-brass hover:bg-subtle/70 ${FOCUS_RING_CLASS}`}
+                  >
+                    {media ? (
+                      <div className="h-14 w-20 shrink-0 overflow-hidden rounded-[2px] border border-brass/70 bg-basalt">
+                        <img
+                          src={media.posterSrc}
+                          alt={media.altPl}
+                          className="h-full w-full object-cover object-[center_22%]"
+                        />
+                      </div>
+                    ) : (
+                      <ExerciseIllustration
+                        svgPoseKey={alt.svgPoseKey}
+                        titlePl={alt.namePl}
+                        className="h-14 w-20 shrink-0 rounded-[2px] border border-hairline bg-subtle p-1"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="font-display text-sm font-bold text-ink">
+                        {alt.namePl}
+                      </p>
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        <EditorialBadge tone="accent">
+                          {EQUIPMENT_LABELS_PL[alt.equipment]}
+                        </EditorialBadge>
+                        <EditorialBadge tone="neutral">
+                          {PRIMARY_MUSCLE_LABELS_PL[alt.primaryMuscle]}
+                        </EditorialBadge>
+                      </div>
                     </div>
-                  </div>
-                  <span className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-sage px-3 text-xs font-semibold text-white">
-                    <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    Zamień
-                  </span>
-                </button>
-              </li>
-            ))}
+                    <span className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-[var(--ui-radius-sm)] border border-primary bg-primary px-3 text-xs font-semibold text-primary-fg">
+                      <ArrowLeftRight
+                        className="h-3.5 w-3.5"
+                        aria-hidden="true"
+                      />
+                      Zamień
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

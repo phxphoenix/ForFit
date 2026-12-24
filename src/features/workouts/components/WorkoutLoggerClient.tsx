@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeftRight,
   Check,
   CheckCircle2,
   Dumbbell,
+  Pause,
   Pencil,
   Play,
   Plus,
@@ -14,7 +15,25 @@ import {
   Sparkles,
   Trash2,
   X,
+  ZoomIn,
 } from "lucide-react";
+import {
+  ActionButton,
+  EditorialBadge,
+  EditorialHeader,
+  EditorialInput,
+  EditorialSelect,
+  EditorialSurface,
+  EditorialTextarea,
+  SectionHeading,
+  SheetDialog,
+  StatusBanner,
+} from "@/components/ui/editorial-primitives";
+import {
+  FOCUS_RING_CLASS,
+  resolveExerciseMedia,
+  type ExerciseMediaEntry,
+} from "@/components/ui/theme-constants";
 import {
   EQUIPMENT_LABELS_PL,
   PRIMARY_MUSCLE_LABELS_PL,
@@ -65,6 +84,11 @@ type TemplateFormItem = {
   exerciseId: string;
   targetSets: number;
   defaultRestSec: number;
+};
+
+type LightboxState = {
+  media: ExerciseMediaEntry;
+  exercise: ExerciseDto;
 };
 
 function makeClientId(prefix: string): string {
@@ -158,6 +182,25 @@ function formatPreviousSetSummary(
   return `${first.durationSec ?? 0} s, ${first.distanceMeters ?? 0} m (${prev.lastSessionDate})`;
 }
 
+function formatPreviousRowCell(
+  prevSet: PreviousExerciseSetDto | undefined,
+  setType: SetType
+): string {
+  if (!prevSet) {
+    return "—";
+  }
+  if (setType === "STRENGTH") {
+    return `${prevSet.weightKg ?? 0} kg × ${prevSet.reps ?? 0}`;
+  }
+  if (setType === "BODYWEIGHT") {
+    return `${prevSet.reps ?? 0} powt.`;
+  }
+  if (setType === "TIMED") {
+    return `${prevSet.durationSec ?? 0} s`;
+  }
+  return `${prevSet.durationSec ?? 0} s · ${prevSet.distanceMeters ?? 0} m`;
+}
+
 function formatDurationMinutesPl(durationSec: number): string {
   const mins = Math.max(1, Math.round(durationSec / 60));
   return `${mins} min`;
@@ -195,6 +238,10 @@ export function WorkoutLoggerClient({
     slotId: string;
     exerciseId: string;
   } | null>(null);
+
+  const [lightbox, setLightbox] = useState<LightboxState | null>(null);
+  const [isLightboxPlaying, setIsLightboxPlaying] = useState(true);
+  const lightboxVideoRef = useRef<HTMLVideoElement | null>(null);
 
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const [exerciseSearch, setExerciseSearch] = useState("");
@@ -280,6 +327,32 @@ export function WorkoutLoggerClient({
     },
     [previousMap]
   );
+
+  function openLightbox(media: ExerciseMediaEntry, exercise: ExerciseDto) {
+    setIsLightboxPlaying(true);
+    setLightbox({ media, exercise });
+  }
+
+  function handleToggleLightboxVideo() {
+    const nextPlaying = !isLightboxPlaying;
+    setIsLightboxPlaying(nextPlaying);
+    const videoEl = lightboxVideoRef.current;
+    if (!videoEl) {
+      return;
+    }
+    try {
+      if (nextPlaying) {
+        const playResult = videoEl.play?.();
+        if (playResult && typeof playResult.catch === "function") {
+          void playResult.catch(() => {});
+        }
+      } else {
+        videoEl.pause?.();
+      }
+    } catch {
+      // Non-blocking fallback for environments without media playback
+    }
+  }
 
   function handleStartEmptyWorkout() {
     setErrorMessage(null);
@@ -569,7 +642,9 @@ export function WorkoutLoggerClient({
     }
 
     if (preparedSets.length === 0) {
-      setErrorMessage("Oznacz co najmniej jedną serię jako ukończoną przed zapisem.");
+      setErrorMessage(
+        "Oznacz co najmniej jedną serię jako ukończoną przed zapisem."
+      );
       return;
     }
 
@@ -613,7 +688,9 @@ export function WorkoutLoggerClient({
       );
       router.refresh();
     } catch {
-      setErrorMessage("Brak połączenia z serwerem. Twój szkic jest bezpieczny lokalnie.");
+      setErrorMessage(
+        "Brak połączenia z serwerem. Twój szkic jest bezpieczny lokalnie."
+      );
     } finally {
       setIsSavingSession(false);
     }
@@ -781,222 +858,291 @@ export function WorkoutLoggerClient({
   }
 
   return (
-    <div className="flex flex-col gap-5 pb-8">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">
-          Trening
-        </h1>
-        <p className="text-sm text-muted">
-          Spokojne logowanie serii, podgląd poprzednich wyników i szybka zamiana
-          sprzętu bez utraty danych.
-        </p>
-      </header>
+    <div className="flex flex-col gap-6 pb-8">
+      <EditorialHeader
+        eyebrow="Studio Treningu"
+        title="Trening"
+        lead="Spokojne logowanie serii, podgląd poprzednich wyników i szybka zamiana sprzętu bez utraty danych."
+      />
 
       {errorMessage ? (
-        <div
-          role="alert"
-          className="rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
-        >
-          {errorMessage}
-        </div>
+        <StatusBanner tone="danger" role="alert">
+          <span>{errorMessage}</span>
+        </StatusBanner>
       ) : null}
 
       {statusMessage ? (
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-2xl border border-sage/30 bg-sage/10 px-4 py-3 text-sm text-ink"
-        >
-          <CheckCircle2
-            className="h-4 w-4 shrink-0 text-sage"
-            aria-hidden="true"
-          />
-          <span>{statusMessage}</span>
-        </div>
+        <StatusBanner tone="success" role="status">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{statusMessage}</span>
+          </span>
+        </StatusBanner>
       ) : null}
 
       {isHydrated && draft ? (
-        /* ACTIVE WORKOUT DRAFT LOGGER */
-        <div className="flex flex-col gap-4">
-          <div className="rounded-3xl border border-sage/40 bg-surface p-4 shadow-sm">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-sage/15 px-3 py-1 text-xs font-medium text-sage">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                Wersja robocza zapisywana lokalnie • start{" "}
-                <span className="tabular-nums">
-                  {formatStartedTimePl(draft.startedAt)}
-                </span>
-              </span>
+        /* ACTIVE WORKOUT STUDIO: 2-column architectural split on desktop */
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,0.95fr)] lg:items-start">
+          {/* Left Column: Session Ledger */}
+          <div className="flex min-w-0 flex-col gap-5">
+            <EditorialSurface variant="slab" padding="md">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <EditorialBadge tone="warm">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    Wersja robocza zapisywana lokalnie • start{" "}
+                    <span className="tabular-nums">
+                      {formatStartedTimePl(draft.startedAt)}
+                    </span>
+                  </span>
+                </EditorialBadge>
 
-              <button
-                type="button"
-                onClick={handleDiscardDraft}
-                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-danger/30 bg-danger/5 px-3.5 text-sm font-medium text-danger transition-colors hover:bg-danger/10"
+                <ActionButton variant="danger" onClick={handleDiscardDraft}>
+                  Porzuć trening
+                </ActionButton>
+              </div>
+
+              <label
+                htmlFor="active-workout-title"
+                className="mb-1.5 block font-mono text-xs font-medium uppercase tracking-[0.08em] text-muted"
               >
-                Porzuć trening
-              </button>
-            </div>
+                Nazwa treningu
+              </label>
+              <EditorialInput
+                id="active-workout-title"
+                type="text"
+                aria-label="Nazwa treningu"
+                value={draft.titlePl}
+                onChange={(e) =>
+                  updateDraft((cur) =>
+                    cur ? { ...cur, titlePl: e.target.value } : cur
+                  )
+                }
+                className="font-display font-semibold"
+              />
+            </EditorialSurface>
 
-            <label
-              htmlFor="active-workout-title"
-              className="mb-1 block text-xs font-medium text-muted"
-            >
-              Nazwa treningu
-            </label>
-            <input
-              id="active-workout-title"
-              type="text"
-              aria-label="Nazwa treningu"
-              value={draft.titlePl}
-              onChange={(e) =>
-                updateDraft((cur) =>
-                  cur ? { ...cur, titlePl: e.target.value } : cur
-                )
-              }
-              className="min-h-11 w-full rounded-xl border border-border-subtle bg-canvas px-3.5 py-2 text-base font-medium text-ink focus:border-sage focus:outline-none"
-            />
-          </div>
+            {/* Exercise Ledgers */}
+            <div className="flex flex-col gap-5">
+              {draft.exercises.map((slot, slotIdx) => {
+                const prevPerf = previousMap[slot.exercise.id];
+                const setType = slot.exercise.setType;
+                const prevSummary = prevPerf
+                  ? formatPreviousSetSummary(prevPerf, setType)
+                  : "";
+                const media = resolveExerciseMedia({
+                  slug: slot.exercise.slug,
+                  namePl: slot.exercise.namePl,
+                  svgPoseKey: slot.exercise.svgPoseKey,
+                });
 
-          <RestTimerBar timer={timer} />
+                const gridColsClass =
+                  setType === "STRENGTH" || setType === "CARDIO"
+                    ? "grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_auto] sm:grid-cols-[2.5rem_6.25rem_5.75rem_minmax(4.5rem,1fr)_auto]"
+                    : "grid-cols-[2.25rem_minmax(0,1fr)_auto] sm:grid-cols-[2.5rem_7.5rem_minmax(4.5rem,1fr)_auto]";
 
-          {/* Exercise Slots */}
-          <div className="flex flex-col gap-4">
-            {draft.exercises.map((slot) => {
-              const prevPerf = previousMap[slot.exercise.id];
-              const setType = slot.exercise.setType;
-              const prevSummary = prevPerf
-                ? formatPreviousSetSummary(prevPerf, setType)
-                : "";
+                return (
+                  <article
+                    key={slot.slotId}
+                    className="rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-surface p-4 shadow-[var(--ui-shadow-sm)] sm:p-5"
+                  >
+                    {/* Exercise Header */}
+                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline pb-3.5">
+                      <div className="flex min-w-0 flex-1 items-start gap-3">
+                        {media ? (
+                          <button
+                            type="button"
+                            onClick={() => openLightbox(media, slot.exercise)}
+                            aria-label={`Podgląd techniki wideo: ${slot.exercise.namePl}`}
+                            className={`group relative min-h-11 h-16 w-24 shrink-0 cursor-zoom-in overflow-hidden rounded-[2px] border border-brass bg-basalt p-0 sm:w-28 ${FOCUS_RING_CLASS}`}
+                          >
+                            <img
+                              src={media.posterSrc}
+                              alt={media.altPl}
+                              className="block h-full w-full object-cover object-[center_22%] transition-transform duration-300 group-hover:scale-105"
+                            />
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute right-1 bottom-1 inline-flex h-6 w-6 items-center justify-center rounded-[2px] border border-monolith-brass/70 bg-basalt/85 text-monolith-fg"
+                            >
+                              <ZoomIn className="h-3.5 w-3.5" />
+                            </span>
+                          </button>
+                        ) : (
+                          <ExerciseIllustration
+                            svgPoseKey={slot.exercise.svgPoseKey}
+                            titlePl={slot.exercise.namePl}
+                            className="h-16 w-20 shrink-0 rounded-[2px] border border-hairline bg-subtle p-1"
+                          />
+                        )}
 
-              return (
-                <article
-                  key={slot.slotId}
-                  className="rounded-3xl border border-border-subtle bg-surface p-4 shadow-sm"
-                >
-                  <div className="flex items-start gap-3">
-                    <ExerciseIllustration
-                      svgPoseKey={slot.exercise.svgPoseKey}
-                      titlePl={slot.exercise.namePl}
-                      className="h-16 w-20 shrink-0"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <h2 className="text-base font-semibold text-ink">
-                          {slot.exercise.namePl}
-                        </h2>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-terracotta">
+                            Ćwiczenie {String(slotIdx + 1).padStart(2, "0")}
+                          </p>
+                          <h2 className="mt-0.5 font-display text-lg font-bold leading-snug tracking-[-0.015em] text-ink">
+                            {slot.exercise.namePl}
+                          </h2>
+
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            <EditorialBadge tone="accent">
+                              {EQUIPMENT_LABELS_PL[slot.exercise.equipment]}
+                            </EditorialBadge>
+                            <EditorialBadge tone="neutral">
+                              {SET_TYPE_LABELS_PL[setType]}
+                            </EditorialBadge>
+                          </div>
+
+                          {prevSummary ? (
+                            <p className="mt-1.5 font-mono text-xs tabular-nums text-muted">
+                              Poprzednio:{" "}
+                              <span className="font-semibold text-ink">
+                                {prevSummary}
+                              </span>
+                            </p>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <ActionButton
+                          variant="brass"
+                          onClick={() =>
+                            setSwapTarget({
+                              slotId: slot.slotId,
+                              exerciseId: slot.exercise.id,
+                            })
+                          }
+                          aria-label={`Maszyna zajęta? Zamień ćwiczenie ${slot.exercise.namePl}`}
+                          className="px-3 text-xs sm:text-sm"
+                        >
+                          <ArrowLeftRight
+                            className="h-4 w-4 text-terracotta"
+                            aria-hidden="true"
+                          />
+                          <span>Maszyna zajęta? Zamień</span>
+                        </ActionButton>
+
                         <button
                           type="button"
                           onClick={() => handleRemoveExerciseSlot(slot.slotId)}
                           aria-label={`Usuń ćwiczenie ${slot.exercise.namePl}`}
-                          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-muted transition-colors hover:bg-subtle hover:text-danger"
+                          className={`inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas text-muted transition-colors hover:border-danger hover:text-danger ${FOCUS_RING_CLASS}`}
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>
                       </div>
+                    </div>
 
-                      <div className="mt-1 flex flex-wrap gap-1.5">
-                        <span className="rounded-lg bg-sage/15 px-2 py-0.5 text-xs font-medium text-sage">
-                          {EQUIPMENT_LABELS_PL[slot.exercise.equipment]}
-                        </span>
-                        <span className="rounded-lg bg-subtle px-2 py-0.5 text-xs text-muted">
-                          {SET_TYPE_LABELS_PL[setType]}
-                        </span>
+                    {slot.exercise.cuesPl[0] ? (
+                      <p className="mt-3 rounded-[2px] border-l-2 border-l-brass bg-subtle/70 px-3 py-2 text-xs leading-relaxed text-muted">
+                        Wskazówka: {slot.exercise.cuesPl[0]}
+                      </p>
+                    ) : null}
+
+                    {/* Compact Aligned Numeric Set Grid */}
+                    <div className="mt-4 flex flex-col">
+                      <div
+                        className={`grid items-center gap-2 border-b border-border-subtle pb-2 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted ${gridColsClass}`}
+                      >
+                        <span>Seria</span>
+                        {setType === "STRENGTH" ? (
+                          <>
+                            <span>Ciężar</span>
+                            <span>Powt.</span>
+                          </>
+                        ) : null}
+                        {setType === "BODYWEIGHT" ? <span>Powt.</span> : null}
+                        {setType === "TIMED" ? <span>Czas (s)</span> : null}
+                        {setType === "CARDIO" ? (
+                          <>
+                            <span>Czas (s)</span>
+                            <span>Dystans</span>
+                          </>
+                        ) : null}
+                        <span className="hidden sm:block">Poprzednio</span>
+                        <span className="text-right">Status</span>
                       </div>
 
-                      {prevSummary ? (
-                        <p className="mt-1.5 tabular-nums text-xs text-muted">
-                          Poprzednio:{" "}
-                          <span className="font-medium text-ink">
-                            {prevSummary}
-                          </span>
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
+                      {slot.sets.map((setRow, idx) => {
+                        const setNum = idx + 1;
+                        const prevRow = prevPerf?.sets[idx];
+                        const prevCellText = formatPreviousRowCell(
+                          prevRow,
+                          setType
+                        );
 
-                  {slot.exercise.cuesPl[0] ? (
-                    <p className="mt-2.5 rounded-xl bg-subtle/60 px-3 py-2 text-xs text-muted">
-                      Wskazówka: {slot.exercise.cuesPl[0]}
-                    </p>
-                  ) : null}
+                        return (
+                          <div
+                            key={setRow.id}
+                            className={`grid items-center gap-2 py-2.5 transition-colors ${gridColsClass} ${
+                              setRow.completed
+                                ? "-mx-1.5 rounded-[2px] border-b border-status-ok-border bg-status-ok-bg/60 px-1.5"
+                                : "border-b border-hairline"
+                            }`}
+                          >
+                            <span className="font-mono text-sm font-semibold tabular-nums text-muted">
+                              #{setNum}
+                            </span>
 
-                  <div className="mt-3">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSwapTarget({
-                          slotId: slot.slotId,
-                          exerciseId: slot.exercise.id,
-                        })
-                      }
-                      aria-label={`Maszyna zajęta? Zamień ćwiczenie ${slot.exercise.namePl}`}
-                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-clay/40 bg-clay/10 px-4 text-sm font-semibold text-ink transition-colors hover:bg-clay/20"
-                    >
-                      <ArrowLeftRight
-                        className="h-4 w-4 text-clay"
-                        aria-hidden="true"
-                      />
-                      Maszyna zajęta? Zamień
-                    </button>
-                  </div>
+                            {setType === "STRENGTH" ? (
+                              <>
+                                <div className="relative flex items-center">
+                                  <input
+                                    id={`${setRow.id}-weight`}
+                                    type="text"
+                                    inputMode="decimal"
+                                    aria-label={`Ciężar w kg, seria ${setNum}, ${slot.exercise.namePl}`}
+                                    placeholder="kg"
+                                    value={setRow.weightKg}
+                                    onChange={(e) =>
+                                      handleSetFieldChange(
+                                        slot.slotId,
+                                        setRow.id,
+                                        "weightKg",
+                                        e.target.value
+                                      )
+                                    }
+                                    className={`min-h-11 w-full rounded-[2px] border border-border-subtle bg-canvas py-1.5 pr-7 pl-2 text-right font-mono text-base tabular-nums text-ink placeholder:text-muted/70 ${FOCUS_RING_CLASS}`}
+                                  />
+                                  <span
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute right-2 font-mono text-[11px] text-muted"
+                                  >
+                                    kg
+                                  </span>
+                                </div>
 
-                  {/* Sets List */}
-                  <div className="mt-4 flex flex-col gap-2.5">
-                    {slot.sets.map((setRow, idx) => {
-                      const setNum = idx + 1;
-                      return (
-                        <div
-                          key={setRow.id}
-                          className={`flex flex-wrap items-center gap-2 rounded-2xl border p-2.5 transition-colors ${
-                            setRow.completed
-                              ? "border-sage/50 bg-sage/10"
-                              : "border-border-subtle bg-canvas"
-                          }`}
-                        >
-                          <span className="w-8 shrink-0 text-center tabular-nums text-sm font-semibold text-muted">
-                            #{setNum}
-                          </span>
+                                <div className="relative flex items-center">
+                                  <input
+                                    id={`${setRow.id}-reps`}
+                                    type="text"
+                                    inputMode="numeric"
+                                    aria-label={`Powtórzenia, seria ${setNum}, ${slot.exercise.namePl}`}
+                                    placeholder="powt."
+                                    value={setRow.reps}
+                                    onChange={(e) =>
+                                      handleSetFieldChange(
+                                        slot.slotId,
+                                        setRow.id,
+                                        "reps",
+                                        e.target.value
+                                      )
+                                    }
+                                    className={`min-h-11 w-full rounded-[2px] border border-border-subtle bg-canvas px-2 py-1.5 text-right font-mono text-base tabular-nums text-ink placeholder:text-muted/70 ${FOCUS_RING_CLASS}`}
+                                  />
+                                </div>
+                              </>
+                            ) : null}
 
-                          {setType === "STRENGTH" ? (
-                            <>
-                              <div className="min-w-[96px] flex-1">
-                                <label
-                                  htmlFor={`${setRow.id}-weight`}
-                                  className="mb-0.5 block text-[11px] text-muted"
-                                >
-                                  Ciężar (kg)
-                                </label>
+                            {setType === "BODYWEIGHT" ? (
+                              <div className="relative flex items-center">
                                 <input
-                                  id={`${setRow.id}-weight`}
-                                  type="text"
-                                  inputMode="decimal"
-                                  aria-label={`Ciężar w kg, seria ${setNum}, ${slot.exercise.namePl}`}
-                                  placeholder="kg"
-                                  value={setRow.weightKg}
-                                  onChange={(e) =>
-                                    handleSetFieldChange(
-                                      slot.slotId,
-                                      setRow.id,
-                                      "weightKg",
-                                      e.target.value
-                                    )
-                                  }
-                                  className="min-h-11 w-full rounded-xl border border-border-subtle bg-surface px-3 text-base tabular-nums text-ink focus:border-sage focus:outline-none"
-                                />
-                              </div>
-
-                              <div className="min-w-[84px] flex-1">
-                                <label
-                                  htmlFor={`${setRow.id}-reps`}
-                                  className="mb-0.5 block text-[11px] text-muted"
-                                >
-                                  Powtórzenia
-                                </label>
-                                <input
-                                  id={`${setRow.id}-reps`}
+                                  id={`${setRow.id}-bw-reps`}
                                   type="text"
                                   inputMode="numeric"
                                   aria-label={`Powtórzenia, seria ${setNum}, ${slot.exercise.namePl}`}
-                                  placeholder="powt."
+                                  placeholder="np. 12"
                                   value={setRow.reps}
                                   onChange={(e) =>
                                     handleSetFieldChange(
@@ -1006,83 +1152,19 @@ export function WorkoutLoggerClient({
                                       e.target.value
                                     )
                                   }
-                                  className="min-h-11 w-full rounded-xl border border-border-subtle bg-surface px-3 text-base tabular-nums text-ink focus:border-sage focus:outline-none"
+                                  className={`min-h-11 w-full rounded-[2px] border border-border-subtle bg-canvas px-2.5 py-1.5 text-right font-mono text-base tabular-nums text-ink placeholder:text-muted/70 ${FOCUS_RING_CLASS}`}
                                 />
                               </div>
-                            </>
-                          ) : null}
+                            ) : null}
 
-                          {setType === "BODYWEIGHT" ? (
-                            <div className="min-w-[120px] flex-1">
-                              <label
-                                htmlFor={`${setRow.id}-bw-reps`}
-                                className="mb-0.5 block text-[11px] text-muted"
-                              >
-                                Powtórzenia
-                              </label>
-                              <input
-                                id={`${setRow.id}-bw-reps`}
-                                type="text"
-                                inputMode="numeric"
-                                aria-label={`Powtórzenia, seria ${setNum}, ${slot.exercise.namePl}`}
-                                placeholder="np. 12"
-                                value={setRow.reps}
-                                onChange={(e) =>
-                                  handleSetFieldChange(
-                                    slot.slotId,
-                                    setRow.id,
-                                    "reps",
-                                    e.target.value
-                                  )
-                                }
-                                className="min-h-11 w-full rounded-xl border border-border-subtle bg-surface px-3 text-base tabular-nums text-ink focus:border-sage focus:outline-none"
-                              />
-                            </div>
-                          ) : null}
-
-                          {setType === "TIMED" ? (
-                            <div className="min-w-[120px] flex-1">
-                              <label
-                                htmlFor={`${setRow.id}-timed`}
-                                className="mb-0.5 block text-[11px] text-muted"
-                              >
-                                Czas (s)
-                              </label>
-                              <input
-                                id={`${setRow.id}-timed`}
-                                type="text"
-                                inputMode="numeric"
-                                aria-label={`Czas w sekundach, seria ${setNum}, ${slot.exercise.namePl}`}
-                                placeholder="np. 45"
-                                value={setRow.durationSec}
-                                onChange={(e) =>
-                                  handleSetFieldChange(
-                                    slot.slotId,
-                                    setRow.id,
-                                    "durationSec",
-                                    e.target.value
-                                  )
-                                }
-                                className="min-h-11 w-full rounded-xl border border-border-subtle bg-surface px-3 text-base tabular-nums text-ink focus:border-sage focus:outline-none"
-                              />
-                            </div>
-                          ) : null}
-
-                          {setType === "CARDIO" ? (
-                            <>
-                              <div className="min-w-[92px] flex-1">
-                                <label
-                                  htmlFor={`${setRow.id}-cardio-sec`}
-                                  className="mb-0.5 block text-[11px] text-muted"
-                                >
-                                  Czas (s)
-                                </label>
+                            {setType === "TIMED" ? (
+                              <div className="relative flex items-center">
                                 <input
-                                  id={`${setRow.id}-cardio-sec`}
+                                  id={`${setRow.id}-timed`}
                                   type="text"
                                   inputMode="numeric"
                                   aria-label={`Czas w sekundach, seria ${setNum}, ${slot.exercise.namePl}`}
-                                  placeholder="np. 600"
+                                  placeholder="np. 45"
                                   value={setRow.durationSec}
                                   onChange={(e) =>
                                     handleSetFieldChange(
@@ -1092,489 +1174,545 @@ export function WorkoutLoggerClient({
                                       e.target.value
                                     )
                                   }
-                                  className="min-h-11 w-full rounded-xl border border-border-subtle bg-surface px-3 text-base tabular-nums text-ink focus:border-sage focus:outline-none"
+                                  className={`min-h-11 w-full rounded-[2px] border border-border-subtle bg-canvas py-1.5 pr-6 pl-2.5 text-right font-mono text-base tabular-nums text-ink placeholder:text-muted/70 ${FOCUS_RING_CLASS}`}
                                 />
-                              </div>
-
-                              <div className="min-w-[92px] flex-1">
-                                <label
-                                  htmlFor={`${setRow.id}-cardio-dist`}
-                                  className="mb-0.5 block text-[11px] text-muted"
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute right-2 font-mono text-[11px] text-muted"
                                 >
-                                  Dystans (m)
-                                </label>
-                                <input
-                                  id={`${setRow.id}-cardio-dist`}
-                                  type="text"
-                                  inputMode="decimal"
-                                  aria-label={`Dystans w metrach, seria ${setNum}, ${slot.exercise.namePl}`}
-                                  placeholder="np. 1500"
-                                  value={setRow.distanceMeters}
-                                  onChange={(e) =>
-                                    handleSetFieldChange(
-                                      slot.slotId,
-                                      setRow.id,
-                                      "distanceMeters",
-                                      e.target.value
-                                    )
-                                  }
-                                  className="min-h-11 w-full rounded-xl border border-border-subtle bg-surface px-3 text-base tabular-nums text-ink focus:border-sage focus:outline-none"
-                                />
+                                  s
+                                </span>
                               </div>
-                            </>
-                          ) : null}
+                            ) : null}
 
-                          <div className="flex items-center gap-1.5 self-end">
-                            <button
-                              type="button"
-                              aria-pressed={setRow.completed}
-                              aria-label={`Oznacz serię ${setNum} jako ukończoną, ${slot.exercise.namePl}`}
-                              onClick={() =>
-                                handleToggleSetCompleted(
-                                  slot.slotId,
-                                  setRow.id,
-                                  slot.defaultRestSec
-                                )
-                              }
-                              className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border px-3 text-sm font-semibold transition-colors ${
-                                setRow.completed
-                                  ? "border-sage bg-sage text-white"
-                                  : "border-border-subtle bg-surface text-ink hover:border-sage"
-                              }`}
-                            >
-                              <Check className="h-4 w-4" aria-hidden="true" />
-                            </button>
+                            {setType === "CARDIO" ? (
+                              <>
+                                <div className="relative flex items-center">
+                                  <input
+                                    id={`${setRow.id}-cardio-sec`}
+                                    type="text"
+                                    inputMode="numeric"
+                                    aria-label={`Czas w sekundach, seria ${setNum}, ${slot.exercise.namePl}`}
+                                    placeholder="600"
+                                    value={setRow.durationSec}
+                                    onChange={(e) =>
+                                      handleSetFieldChange(
+                                        slot.slotId,
+                                        setRow.id,
+                                        "durationSec",
+                                        e.target.value
+                                      )
+                                    }
+                                    className={`min-h-11 w-full rounded-[2px] border border-border-subtle bg-canvas py-1.5 pr-6 pl-2 text-right font-mono text-base tabular-nums text-ink placeholder:text-muted/70 ${FOCUS_RING_CLASS}`}
+                                  />
+                                  <span
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute right-2 font-mono text-[11px] text-muted"
+                                  >
+                                    s
+                                  </span>
+                                </div>
 
-                            {slot.sets.length > 1 ? (
+                                <div className="relative flex items-center">
+                                  <input
+                                    id={`${setRow.id}-cardio-dist`}
+                                    type="text"
+                                    inputMode="decimal"
+                                    aria-label={`Dystans w metrach, seria ${setNum}, ${slot.exercise.namePl}`}
+                                    placeholder="1500"
+                                    value={setRow.distanceMeters}
+                                    onChange={(e) =>
+                                      handleSetFieldChange(
+                                        slot.slotId,
+                                        setRow.id,
+                                        "distanceMeters",
+                                        e.target.value
+                                      )
+                                    }
+                                    className={`min-h-11 w-full rounded-[2px] border border-border-subtle bg-canvas py-1.5 pr-6 pl-2 text-right font-mono text-base tabular-nums text-ink placeholder:text-muted/70 ${FOCUS_RING_CLASS}`}
+                                  />
+                                  <span
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute right-2 font-mono text-[11px] text-muted"
+                                  >
+                                    m
+                                  </span>
+                                </div>
+                              </>
+                            ) : null}
+
+                            <span className="hidden truncate font-mono text-xs tabular-nums text-muted sm:block">
+                              {prevCellText}
+                            </span>
+
+                            <div className="flex items-center justify-end gap-1">
                               <button
                                 type="button"
-                                aria-label={`Usuń serię ${setNum}, ${slot.exercise.namePl}`}
+                                aria-pressed={setRow.completed}
+                                aria-label={`Oznacz serię ${setNum} jako ukończoną, ${slot.exercise.namePl}`}
                                 onClick={() =>
-                                  handleRemoveSetRow(slot.slotId, setRow.id)
+                                  handleToggleSetCompleted(
+                                    slot.slotId,
+                                    setRow.id,
+                                    slot.defaultRestSec
+                                  )
                                 }
-                                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border-subtle bg-surface text-muted hover:text-danger"
+                                className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-[2px] border px-2.5 font-mono text-xs font-semibold tracking-[0.04em] transition-colors ${
+                                  setRow.completed
+                                    ? "border-status-ok-border bg-status-ok-bg text-status-ok"
+                                    : "border-border-subtle bg-surface text-ink hover:border-status-ok hover:text-status-ok"
+                                } ${FOCUS_RING_CLASS}`}
                               >
-                                <X className="h-4 w-4" aria-hidden="true" />
+                                <Check
+                                  className="h-3.5 w-3.5 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  {setRow.completed ? "Gotowe" : "Zapisz"}
+                                </span>
                               </button>
-                            ) : null}
+
+                              {slot.sets.length > 1 ? (
+                                <button
+                                  type="button"
+                                  aria-label={`Usuń serię ${setNum}, ${slot.exercise.namePl}`}
+                                  onClick={() =>
+                                    handleRemoveSetRow(slot.slotId, setRow.id)
+                                  }
+                                  className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[2px] border border-hairline bg-surface text-muted transition-colors hover:border-danger hover:text-danger ${FOCUS_RING_CLASS}`}
+                                >
+                                  <X className="h-4 w-4" aria-hidden="true" />
+                                </button>
+                              ) : null}
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
+
+                    <div className="mt-3.5 flex items-center justify-between gap-2">
+                      <ActionButton
+                        variant="secondary"
+                        onClick={() => handleAddSetRow(slot.slotId)}
+                        className="w-full"
+                      >
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        Dodaj serię
+                      </ActionButton>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            {/* Add Exercise Drawer / Picker */}
+            <EditorialSurface variant="slab" padding="md">
+              {!showExercisePicker ? (
+                <ActionButton
+                  variant="brass"
+                  onClick={() => setShowExercisePicker(true)}
+                  className="w-full border-dashed"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Dodaj ćwiczenie do treningu
+                </ActionButton>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-display text-sm font-bold text-ink">
+                      Wybierz ćwiczenie z bazy
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowExercisePicker(false)}
+                      aria-label="Zamknij wybór ćwiczenia"
+                      className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border border-border-subtle bg-canvas text-ink hover:border-primary ${FOCUS_RING_CLASS}`}
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleAddSetRow(slot.slotId)}
-                    className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-subtle/70 px-3 text-sm font-medium text-ink transition-colors hover:border-sage"
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    Dodaj serię
-                  </button>
-                </article>
-              );
-            })}
-          </div>
+                  <div className="relative">
+                    <Search
+                      className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted"
+                      aria-hidden="true"
+                    />
+                    <EditorialInput
+                      type="search"
+                      aria-label="Szukaj ćwiczenia do dodania"
+                      placeholder="Wpisz nazwę ćwiczenia..."
+                      value={exerciseSearch}
+                      onChange={(e) => setExerciseSearch(e.target.value)}
+                      className="pl-10"
+                    />
+                  </div>
 
-          {/* Add Exercise Drawer / Picker */}
-          <div className="rounded-3xl border border-border-subtle bg-surface p-4 shadow-sm">
-            {!showExercisePicker ? (
-              <button
-                type="button"
-                onClick={() => setShowExercisePicker(true)}
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-sage/60 bg-sage/5 px-4 text-sm font-semibold text-sage transition-colors hover:bg-sage/10"
+                  <ul className="flex max-h-64 flex-col gap-2 overflow-y-auto">
+                    {filteredPickerExercises.map((ex) => (
+                      <li key={ex.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleAddExerciseToDraft(ex)}
+                          className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas px-3.5 py-2 text-left transition-colors hover:border-brass hover:bg-subtle/60 ${FOCUS_RING_CLASS}`}
+                        >
+                          <div>
+                            <p className="text-sm font-semibold text-ink">
+                              {ex.namePl}
+                            </p>
+                            <p className="text-xs text-muted">
+                              {PRIMARY_MUSCLE_LABELS_PL[ex.primaryMuscle]} •{" "}
+                              {EQUIPMENT_LABELS_PL[ex.equipment]}
+                            </p>
+                          </div>
+                          <EditorialBadge tone="accent">Dodaj</EditorialBadge>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </EditorialSurface>
+
+            {/* Notes + Finish Workout */}
+            <EditorialSurface variant="slab" padding="md">
+              <label
+                htmlFor="active-workout-notes"
+                className="mb-1.5 block font-mono text-xs font-medium uppercase tracking-[0.08em] text-muted"
               >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Dodaj ćwiczenie do treningu
-              </button>
-            ) : (
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-ink">
-                    Wybierz ćwiczenie z bazy
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setShowExercisePicker(false)}
-                    aria-label="Zamknij wybór ćwiczenia"
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border-subtle bg-subtle text-ink"
-                  >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
+                Notatka z treningu (opcjonalnie)
+              </label>
+              <EditorialTextarea
+                id="active-workout-notes"
+                rows={2}
+                value={draft.notesPl}
+                onChange={(e) =>
+                  updateDraft((cur) =>
+                    cur ? { ...cur, notesPl: e.target.value } : cur
+                  )
+                }
+                placeholder="Jak się dziś trenowało?"
+              />
 
-                <div className="relative">
-                  <Search
-                    className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted"
-                    aria-hidden="true"
-                  />
-                  <input
-                    type="search"
-                    aria-label="Szukaj ćwiczenia do dodania"
-                    placeholder="Wpisz nazwę ćwiczenia..."
-                    value={exerciseSearch}
-                    onChange={(e) => setExerciseSearch(e.target.value)}
-                    className="min-h-11 w-full rounded-xl border border-border-subtle bg-canvas py-2 pr-3 pl-10 text-base text-ink focus:border-sage focus:outline-none"
-                  />
-                </div>
-
-                <ul className="flex max-h-64 flex-col gap-2 overflow-y-auto">
-                  {filteredPickerExercises.map((ex) => (
-                    <li key={ex.id}>
-                      <button
-                        type="button"
-                        onClick={() => handleAddExerciseToDraft(ex)}
-                        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-border-subtle bg-canvas px-3.5 py-2 text-left transition-colors hover:border-sage"
-                      >
-                        <div>
-                          <p className="text-sm font-medium text-ink">
-                            {ex.namePl}
-                          </p>
-                          <p className="text-xs text-muted">
-                            {PRIMARY_MUSCLE_LABELS_PL[ex.primaryMuscle]} •{" "}
-                            {EQUIPMENT_LABELS_PL[ex.equipment]}
-                          </p>
-                        </div>
-                        <span className="rounded-lg bg-sage/15 px-2.5 py-1 text-xs font-semibold text-sage">
-                          Dodaj
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+              <ActionButton
+                variant="primary"
+                disabled={isSavingSession}
+                onClick={handleFinishWorkout}
+                className="mt-4 w-full py-3 text-base"
+              >
+                <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                {isSavingSession ? "Zapisywanie..." : "Zakończ trening"}
+              </ActionButton>
+            </EditorialSurface>
           </div>
 
-          {/* Notes + Finish Workout */}
-          <div className="rounded-3xl border border-border-subtle bg-surface p-4 shadow-sm">
-            <label
-              htmlFor="active-workout-notes"
-              className="mb-1.5 block text-xs font-medium text-muted"
-            >
-              Notatka z treningu (opcjonalnie)
-            </label>
-            <textarea
-              id="active-workout-notes"
-              rows={2}
-              value={draft.notesPl}
-              onChange={(e) =>
-                updateDraft((cur) =>
-                  cur ? { ...cur, notesPl: e.target.value } : cur
-                )
-              }
-              placeholder="Jak się dziś trenowało?"
-              className="w-full rounded-xl border border-border-subtle bg-canvas p-3 text-base text-ink placeholder:text-muted focus:border-sage focus:outline-none"
-            />
-
-            <button
-              type="button"
-              disabled={isSavingSession}
-              onClick={handleFinishWorkout}
-              className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-sage px-5 py-3 text-base font-semibold text-white shadow-sm transition-opacity hover:opacity-95 disabled:opacity-60"
-            >
-              <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-              {isSavingSession ? "Zapisywanie..." : "Zakończ trening"}
-            </button>
-          </div>
+          {/* Right Column: Signature Mechanic #2 — Świetlik Turrella */}
+          <RestTimerBar timer={timer} />
         </div>
       ) : (
         /* WORKOUT PICKER / TEMPLATES / RECENT HISTORY */
-        <div className="flex flex-col gap-5">
-          <section className="rounded-3xl border border-border-subtle bg-surface p-5 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-base font-semibold text-ink">
+        <div className="flex flex-col gap-6">
+          <EditorialSurface variant="slab" padding="lg">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="max-w-xl">
+                <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-terracotta">
+                  Nowa sesja
+                </p>
+                <h2 className="mt-1 font-display text-xl font-bold tracking-[-0.02em] text-ink">
                   Rozpocznij sesję
                 </h2>
-                <p className="mt-0.5 text-sm text-muted">
+                <p className="mt-1 text-sm leading-relaxed text-muted">
                   Wybierz gotowy plan lub zacznij pusty trening i dodawaj
                   ćwiczenia na bieżąco.
                 </p>
               </div>
-              <button
-                type="button"
+              <ActionButton
+                variant="primary"
                 onClick={handleStartEmptyWorkout}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-sage px-4 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-95"
               >
                 <Dumbbell className="h-4 w-4" aria-hidden="true" />
                 Rozpocznij pusty trening
-              </button>
+              </ActionButton>
             </div>
-          </section>
+          </EditorialSurface>
 
           {/* Saved Templates */}
           <section
             aria-labelledby="templates-heading"
-            className="flex flex-col gap-3"
+            className="flex flex-col gap-4"
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2
                 id="templates-heading"
-                className="text-base font-semibold text-ink"
+                className="font-display text-xl font-bold tracking-[-0.02em] text-ink"
               >
                 Twoje plany treningowe
               </h2>
-              <button
-                type="button"
-                onClick={openNewTemplateEditor}
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-surface px-3.5 text-sm font-medium text-ink transition-colors hover:border-sage"
-              >
+              <ActionButton variant="secondary" onClick={openNewTemplateEditor}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Nowy plan
-              </button>
+              </ActionButton>
             </div>
 
             {showTemplateEditor ? (
-              <form
-                onSubmit={handleSaveTemplate}
-                className="flex flex-col gap-3 rounded-3xl border border-sage/40 bg-surface p-4 shadow-sm"
-              >
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-ink">
-                    {editingTemplateId
-                      ? "Edytuj plan treningowy"
-                      : "Nowy plan treningowy"}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setShowTemplateEditor(false)}
-                    aria-label="Zamknij formularz planu"
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border-subtle bg-subtle text-ink"
-                  >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
+              <EditorialSurface variant="slab" padding="md">
+                <form
+                  onSubmit={handleSaveTemplate}
+                  className="flex flex-col gap-4"
+                >
+                  <div className="flex items-center justify-between border-b border-hairline pb-3">
+                    <h3 className="font-display text-base font-bold text-ink">
+                      {editingTemplateId
+                        ? "Edytuj plan treningowy"
+                        : "Nowy plan treningowy"}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setShowTemplateEditor(false)}
+                      aria-label="Zamknij formularz planu"
+                      className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border border-border-subtle bg-canvas text-ink hover:border-primary ${FOCUS_RING_CLASS}`}
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
 
-                <div>
-                  <label
-                    htmlFor="tpl-name"
-                    className="mb-1 block text-xs font-medium text-muted"
-                  >
-                    Nazwa planu
-                  </label>
-                  <input
-                    id="tpl-name"
-                    type="text"
-                    required
-                    value={tplNamePl}
-                    onChange={(e) => setTplNamePl(e.target.value)}
-                    placeholder="np. Spokojna góra ciała"
-                    className="min-h-11 w-full rounded-xl border border-border-subtle bg-canvas px-3 text-base text-ink focus:border-sage focus:outline-none"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label
-                      htmlFor="tpl-desc"
-                      className="mb-1 block text-xs font-medium text-muted"
+                      htmlFor="tpl-name"
+                      className="mb-1.5 block font-mono text-xs font-medium uppercase tracking-[0.08em] text-muted"
                     >
-                      Krótki opis
+                      Nazwa planu
                     </label>
-                    <input
-                      id="tpl-desc"
+                    <EditorialInput
+                      id="tpl-name"
                       type="text"
-                      value={tplDescriptionPl}
-                      onChange={(e) => setTplDescriptionPl(e.target.value)}
-                      placeholder="Opcjonalna notatka"
-                      className="min-h-11 w-full rounded-xl border border-border-subtle bg-canvas px-3 text-base text-ink focus:border-sage focus:outline-none"
+                      required
+                      value={tplNamePl}
+                      onChange={(e) => setTplNamePl(e.target.value)}
+                      placeholder="np. Spokojna góra ciała"
                     />
                   </div>
-                  <div>
-                    <label
-                      htmlFor="tpl-minutes"
-                      className="mb-1 block text-xs font-medium text-muted"
-                    >
-                      Szacowany czas (min)
-                    </label>
-                    <input
-                      id="tpl-minutes"
-                      type="text"
-                      inputMode="numeric"
-                      value={tplEstimatedMinutes}
-                      onChange={(e) => setTplEstimatedMinutes(e.target.value)}
-                      className="min-h-11 w-full rounded-xl border border-border-subtle bg-canvas px-3 text-base tabular-nums text-ink focus:border-sage focus:outline-none"
-                    />
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="tpl-desc"
+                        className="mb-1.5 block font-mono text-xs font-medium uppercase tracking-[0.08em] text-muted"
+                      >
+                        Krótki opis
+                      </label>
+                      <EditorialInput
+                        id="tpl-desc"
+                        type="text"
+                        value={tplDescriptionPl}
+                        onChange={(e) => setTplDescriptionPl(e.target.value)}
+                        placeholder="Opcjonalna notatka"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="tpl-minutes"
+                        className="mb-1.5 block font-mono text-xs font-medium uppercase tracking-[0.08em] text-muted"
+                      >
+                        Szacowany czas (min)
+                      </label>
+                      <EditorialInput
+                        id="tpl-minutes"
+                        type="text"
+                        inputMode="numeric"
+                        value={tplEstimatedMinutes}
+                        onChange={(e) => setTplEstimatedMinutes(e.target.value)}
+                        className="font-mono tabular-nums"
+                      />
+                    </div>
                   </div>
-                </div>
 
-                <div className="flex flex-col gap-2">
-                  <p className="text-xs font-medium text-muted">
-                    Ćwiczenia w planie
-                  </p>
-                  {tplItems.map((item, idx) => (
-                    <div
-                      key={item.key}
-                      className="flex flex-wrap items-center gap-2 rounded-2xl border border-border-subtle bg-canvas p-2.5"
-                    >
-                      <select
-                        aria-label={`Ćwiczenie ${idx + 1} w planie`}
-                        value={item.exerciseId}
-                        onChange={(e) =>
-                          setTplItems((prev) =>
-                            prev.map((row) =>
-                              row.key === item.key
-                                ? { ...row, exerciseId: e.target.value }
-                                : row
-                            )
-                          )
-                        }
-                        className="min-h-11 min-w-[180px] flex-1 rounded-xl border border-border-subtle bg-surface px-3 text-base text-ink focus:border-sage focus:outline-none"
+                  <div className="flex flex-col gap-2.5">
+                    <p className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-muted">
+                      Ćwiczenia w planie
+                    </p>
+                    {tplItems.map((item, idx) => (
+                      <div
+                        key={item.key}
+                        className="flex flex-wrap items-center gap-2 rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas p-2.5"
                       >
-                        {initialExercises.map((ex) => (
-                          <option key={ex.id} value={ex.id}>
-                            {ex.namePl}
-                          </option>
-                        ))}
-                      </select>
-
-                      <select
-                        aria-label={`Liczba serii dla ćwiczenia ${idx + 1}`}
-                        value={item.targetSets}
-                        onChange={(e) =>
-                          setTplItems((prev) =>
-                            prev.map((row) =>
-                              row.key === item.key
-                                ? {
-                                    ...row,
-                                    targetSets: Number(e.target.value),
-                                  }
-                                : row
-                            )
-                          )
-                        }
-                        className="min-h-11 rounded-xl border border-border-subtle bg-surface px-3 text-base tabular-nums text-ink"
-                      >
-                        {[1, 2, 3, 4, 5].map((n) => (
-                          <option key={n} value={n}>
-                            {n} ser.
-                          </option>
-                        ))}
-                      </select>
-
-                      {tplItems.length > 1 ? (
-                        <button
-                          type="button"
-                          aria-label={`Usuń pozycję ${idx + 1}`}
-                          onClick={() =>
+                        <EditorialSelect
+                          aria-label={`Ćwiczenie ${idx + 1} w planie`}
+                          value={item.exerciseId}
+                          onChange={(e) =>
                             setTplItems((prev) =>
-                              prev.filter((row) => row.key !== item.key)
+                              prev.map((row) =>
+                                row.key === item.key
+                                  ? { ...row, exerciseId: e.target.value }
+                                  : row
+                              )
                             )
                           }
-                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border-subtle bg-surface text-muted hover:text-danger"
+                          className="min-w-[180px] flex-1 bg-surface"
                         >
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      ) : null}
-                    </div>
-                  ))}
+                          {initialExercises.map((ex) => (
+                            <option key={ex.id} value={ex.id}>
+                              {ex.namePl}
+                            </option>
+                          ))}
+                        </EditorialSelect>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setTplItems((prev) => [
-                        ...prev,
-                        {
-                          key: makeClientId("tpl-item"),
-                          exerciseId: initialExercises[0]?.id ?? "",
-                          targetSets: 3,
-                          defaultRestSec: 90,
-                        },
-                      ])
-                    }
-                    className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-subtle px-3 text-sm font-medium text-ink"
+                        <EditorialSelect
+                          aria-label={`Liczba serii dla ćwiczenia ${idx + 1}`}
+                          value={item.targetSets}
+                          onChange={(e) =>
+                            setTplItems((prev) =>
+                              prev.map((row) =>
+                                row.key === item.key
+                                  ? {
+                                      ...row,
+                                      targetSets: Number(e.target.value),
+                                    }
+                                  : row
+                              )
+                            )
+                          }
+                          className="w-28 bg-surface font-mono tabular-nums"
+                        >
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <option key={n} value={n}>
+                              {n} ser.
+                            </option>
+                          ))}
+                        </EditorialSelect>
+
+                        {tplItems.length > 1 ? (
+                          <button
+                            type="button"
+                            aria-label={`Usuń pozycję ${idx + 1}`}
+                            onClick={() =>
+                              setTplItems((prev) =>
+                                prev.filter((row) => row.key !== item.key)
+                              )
+                            }
+                            className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border border-hairline bg-surface text-muted transition-colors hover:border-danger hover:text-danger ${FOCUS_RING_CLASS}`}
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        ) : null}
+                      </div>
+                    ))}
+
+                    <ActionButton
+                      variant="secondary"
+                      onClick={() =>
+                        setTplItems((prev) => [
+                          ...prev,
+                          {
+                            key: makeClientId("tpl-item"),
+                            exerciseId: initialExercises[0]?.id ?? "",
+                            targetSets: 3,
+                            defaultRestSec: 90,
+                          },
+                        ])
+                      }
+                    >
+                      <Plus className="h-4 w-4" aria-hidden="true" />
+                      Dodaj pozycję
+                    </ActionButton>
+                  </div>
+
+                  <ActionButton
+                    type="submit"
+                    variant="primary"
+                    disabled={isSavingTemplate}
                   >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    Dodaj pozycję
-                  </button>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isSavingTemplate}
-                  className="inline-flex min-h-11 items-center justify-center rounded-2xl bg-sage px-4 text-sm font-semibold text-white disabled:opacity-60"
-                >
-                  {isSavingTemplate ? "Zapisywanie planu..." : "Zapisz plan"}
-                </button>
-              </form>
+                    {isSavingTemplate ? "Zapisywanie planu..." : "Zapisz plan"}
+                  </ActionButton>
+                </form>
+              </EditorialSurface>
             ) : null}
 
             {sortedTemplates.length === 0 ? (
-              <div className="rounded-3xl border border-border-subtle bg-surface p-5 text-sm text-muted">
-                Nie masz jeszcze zapisanych planów. Utwórz własny lub rozpocznij
-                pusty trening.
-              </div>
+              <EditorialSurface variant="muted" padding="md">
+                <p className="text-sm text-muted">
+                  Nie masz jeszcze zapisanych planów. Utwórz własny lub
+                  rozpocznij pusty trening.
+                </p>
+              </EditorialSurface>
             ) : (
-              <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {sortedTemplates.map((tpl) => {
                   const isHighlighted = requestedTemplateId === tpl.id;
                   return (
                     <article
                       key={tpl.id}
-                      className={`rounded-3xl border bg-surface p-4 shadow-sm ${
+                      className={`flex flex-col justify-between gap-4 rounded-[var(--ui-radius-sm)] border bg-surface p-5 shadow-[var(--ui-shadow-sm)] ${
                         isHighlighted
-                          ? "border-sage ring-1 ring-sage/30"
-                          : "border-border-subtle"
+                          ? "border-primary border-t-2 border-t-primary ring-1 ring-primary/25"
+                          : "border-hairline border-t-2 border-t-brass"
                       }`}
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <h3 className="text-base font-semibold text-ink">
-                              {tpl.namePl}
-                            </h3>
-                            <span className="rounded-lg bg-subtle px-2 py-0.5 tabular-nums text-xs text-muted">
-                              ~{tpl.estimatedMinutes} min
-                            </span>
-                          </div>
-                          {tpl.descriptionPl ? (
-                            <p className="mt-1 text-sm text-muted">
-                              {tpl.descriptionPl}
-                            </p>
-                          ) : null}
-                          <ul className="mt-2 flex flex-wrap gap-1.5">
-                            {tpl.items.map((item) => (
-                              <li
-                                key={item.id}
-                                className="rounded-lg bg-canvas px-2.5 py-1 text-xs text-ink"
+                      <div>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="font-display text-lg font-bold tracking-[-0.015em] text-ink">
+                                {tpl.namePl}
+                              </h3>
+                              <EditorialBadge
+                                tone="neutral"
+                                className="tabular-nums"
                               >
-                                {item.exercise.namePl} ({item.targetSets}×)
-                              </li>
-                            ))}
-                          </ul>
+                                ~{tpl.estimatedMinutes} min
+                              </EditorialBadge>
+                            </div>
+                            {tpl.descriptionPl ? (
+                              <p className="mt-1 text-sm text-muted">
+                                {tpl.descriptionPl}
+                              </p>
+                            ) : null}
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditTemplateEditor(tpl)}
+                              aria-label={`Edytuj plan ${tpl.namePl}`}
+                              className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas text-ink transition-colors hover:border-primary ${FOCUS_RING_CLASS}`}
+                            >
+                              <Pencil className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deletingTemplateId === tpl.id}
+                              onClick={() => handleDeleteTemplate(tpl.id)}
+                              aria-label={`Usuń plan ${tpl.namePl}`}
+                              className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas text-muted transition-colors hover:border-danger hover:text-danger disabled:opacity-50 ${FOCUS_RING_CLASS}`}
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </div>
                         </div>
 
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openEditTemplateEditor(tpl)}
-                            aria-label={`Edytuj plan ${tpl.namePl}`}
-                            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border-subtle bg-subtle text-ink hover:border-sage"
-                          >
-                            <Pencil className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={deletingTemplateId === tpl.id}
-                            onClick={() => handleDeleteTemplate(tpl.id)}
-                            aria-label={`Usuń plan ${tpl.namePl}`}
-                            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border-subtle bg-subtle text-muted hover:text-danger disabled:opacity-50"
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        </div>
+                        <ul className="mt-3 flex flex-wrap gap-1.5">
+                          {tpl.items.map((item) => (
+                            <li
+                              key={item.id}
+                              className="rounded-[2px] border border-hairline bg-canvas px-2.5 py-1 font-mono text-xs text-ink"
+                            >
+                              {item.exercise.namePl}{" "}
+                              <span className="tabular-nums text-muted">
+                                ({item.targetSets}×)
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
 
-                      <button
-                        type="button"
+                      <ActionButton
+                        variant="primary"
                         onClick={() => handleStartTemplate(tpl)}
                         aria-label={`Rozpocznij trening: ${tpl.namePl}`}
-                        className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-sage px-4 text-sm font-semibold text-white transition-opacity hover:opacity-95"
+                        className="w-full"
                       >
                         <Play className="h-4 w-4" aria-hidden="true" />
                         Rozpocznij trening
-                      </button>
+                      </ActionButton>
                     </article>
                   );
                 })}
@@ -1585,20 +1723,25 @@ export function WorkoutLoggerClient({
           {/* Recent Sessions */}
           <section
             aria-labelledby="recent-sessions-heading"
-            className="flex flex-col gap-3"
+            className="flex flex-col gap-4"
           >
-            <h2
-              id="recent-sessions-heading"
-              className="text-base font-semibold text-ink"
-            >
+            <SectionHeading
+              eyebrow="Archiwum"
+              title="Ostatnie ukończone sesje"
+              className="mb-0"
+            />
+            {/* Hidden anchor ID for aria-labelledby compatibility */}
+            <span id="recent-sessions-heading" className="sr-only">
               Ostatnie ukończone sesje
-            </h2>
+            </span>
 
             {sessions.length === 0 ? (
-              <div className="rounded-3xl border border-border-subtle bg-surface p-5 text-sm text-muted">
-                Brak zapisanych sesji. Twój pierwszy ukończony trening pojawi się
-                tutaj.
-              </div>
+              <EditorialSurface variant="muted" padding="md">
+                <p className="text-sm text-muted">
+                  Brak zapisanych sesji. Twój pierwszy ukończony trening pojawi
+                  się tutaj.
+                </p>
+              </EditorialSurface>
             ) : (
               <div className="flex flex-col gap-3">
                 {sessions.map((sess) => {
@@ -1608,27 +1751,27 @@ export function WorkoutLoggerClient({
                   return (
                     <article
                       key={sess.id}
-                      className="rounded-3xl border border-border-subtle bg-surface p-4 shadow-sm"
+                      className="rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-surface p-4 shadow-[var(--ui-shadow-sm)]"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-sm font-semibold text-ink">
+                            <h3 className="font-display text-base font-bold text-ink">
                               {sess.titlePl}
                             </h3>
-                            <span
-                              className={`rounded-lg px-2 py-0.5 text-xs font-medium ${
+                            <EditorialBadge
+                              tone={
                                 sess.sessionType === "RESCUE"
-                                  ? "bg-clay/15 text-clay"
-                                  : "bg-sage/15 text-sage"
-                              }`}
+                                  ? "warm"
+                                  : "accent"
+                              }
                             >
                               {sess.sessionType === "RESCUE"
                                 ? "Sesja ratunkowa"
                                 : "Trening"}
-                            </span>
+                            </EditorialBadge>
                           </div>
-                          <p className="mt-1 tabular-nums text-xs text-muted">
+                          <p className="mt-1 font-mono text-xs tabular-nums text-muted">
                             {sess.localDate} •{" "}
                             {formatDurationMinutesPl(sess.durationSec)} •{" "}
                             {sess.sets.length} serii
@@ -1640,7 +1783,7 @@ export function WorkoutLoggerClient({
                           disabled={deletingSessionId === sess.id}
                           onClick={() => handleDeleteSession(sess.id)}
                           aria-label={`Usuń sesję ${sess.titlePl}`}
-                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border-subtle bg-canvas text-muted hover:text-danger disabled:opacity-50"
+                          className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas text-muted transition-colors hover:border-danger hover:text-danger disabled:opacity-50 ${FOCUS_RING_CLASS}`}
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>
@@ -1667,6 +1810,72 @@ export function WorkoutLoggerClient({
           </section>
         </div>
       )}
+
+      {/* Cinema Lightbox Modal for Exercise Flow Videos */}
+      <SheetDialog
+        open={lightbox !== null}
+        onClose={() => setLightbox(null)}
+        title={lightbox?.exercise.namePl ?? "Podgląd techniki"}
+        subtitle={
+          lightbox
+            ? `${EQUIPMENT_LABELS_PL[lightbox.exercise.equipment]} • ${PRIMARY_MUSCLE_LABELS_PL[lightbox.exercise.primaryMuscle]}`
+            : undefined
+        }
+        className="max-w-2xl"
+      >
+        {lightbox ? (
+          <div className="flex flex-col gap-4">
+            <div className="relative overflow-hidden rounded-[2px] border border-brass/70 bg-basalt">
+              <video
+                ref={lightboxVideoRef}
+                src={lightbox.media.videoSrc}
+                poster={lightbox.media.posterSrc}
+                loop
+                muted
+                playsInline
+                autoPlay
+                preload="metadata"
+                aria-label={lightbox.media.altPl}
+                className="aspect-video w-full object-cover"
+              />
+              <button
+                type="button"
+                onClick={handleToggleLightboxVideo}
+                aria-label={
+                  isLightboxPlaying
+                    ? "Wstrzymaj animację techniki"
+                    : "Odtwórz animację techniki"
+                }
+                className={`absolute right-3 bottom-3 inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full border border-monolith-brass/80 bg-basalt/85 text-monolith-fg transition-colors hover:bg-basalt ${FOCUS_RING_CLASS}`}
+              >
+                {isLightboxPlaying ? (
+                  <Pause className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Play className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+
+            {lightbox.exercise.cuesPl.length > 0 ? (
+              <div className="flex flex-col gap-1.5">
+                <p className="font-mono text-xs font-medium uppercase tracking-[0.1em] text-terracotta">
+                  Kluczowe wskazówki
+                </p>
+                <ul className="flex flex-col gap-1.5 text-sm leading-relaxed text-muted">
+                  {lightbox.exercise.cuesPl.map((cue, idx) => (
+                    <li
+                      key={`${lightbox.exercise.id}-cue-${idx}`}
+                      className="border-l-2 border-l-brass pl-3"
+                    >
+                      {cue}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </SheetDialog>
 
       <QuickSwapSheet
         exerciseId={swapTarget?.exerciseId ?? ""}

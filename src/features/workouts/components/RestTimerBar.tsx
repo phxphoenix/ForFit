@@ -1,6 +1,10 @@
 "use client";
 
-import { Clock, Pause, Play, RotateCcw } from "lucide-react";
+import { Pause, Play, RotateCcw } from "lucide-react";
+import {
+  FOCUS_RING_CLASS,
+  GENERATED_ASSETS,
+} from "@/components/ui/theme-constants";
 import type { UseWallClockTimerResult } from "@/features/workouts/hooks/useWallClockTimer";
 
 type RestTimerBarProps = {
@@ -8,6 +12,8 @@ type RestTimerBarProps = {
 };
 
 const PRESET_SECONDS = [60, 90, 120] as const;
+const OCULUS_RADIUS = 69;
+const OCULUS_CIRCUMFERENCE = 2 * Math.PI * OCULUS_RADIUS;
 
 export function formatMmSs(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
@@ -24,126 +30,177 @@ export function RestTimerBar({ timer }: RestTimerBarProps) {
         ? "Wstrzymano"
         : timer.status === "completed"
           ? "Przerwa zakończona — czas na serię"
-          : "Timer przerwy";
+          : "Gotowy na przerwę";
 
-  const progressPct = Math.round((1 - timer.progressRatio) * 100);
+  const remainingRatio =
+    timer.durationSec > 0
+      ? Math.max(0, Math.min(1, timer.remainingSec / timer.durationSec))
+      : 0;
+  const dashOffset =
+    timer.status === "completed"
+      ? OCULUS_CIRCUMFERENCE
+      : (1 - remainingRatio) * OCULUS_CIRCUMFERENCE;
 
   return (
     <section
       aria-label="Timer przerwy między seriami"
-      className="rounded-3xl border border-border-subtle bg-surface p-4 shadow-sm"
+      className="flex flex-col gap-4 rounded-[var(--ui-radius-sm)] border border-monolith-brass/40 border-t-2 border-t-monolith-brass bg-basalt p-5 text-monolith-fg shadow-[var(--ui-shadow-lg)] lg:sticky lg:top-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sage/15 text-sage">
-            <Clock className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <p className="text-xs font-medium text-muted">{statusLabel}</p>
-            <p
-              aria-live="polite"
-              className="tabular-nums text-2xl font-semibold tracking-tight text-ink"
-            >
-              {formatMmSs(timer.remainingSec)}
-            </p>
-          </div>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-monolith-brass">
+            Świetlik Turrella
+          </p>
+          <h2 className="mt-0.5 font-display text-lg font-bold tracking-[-0.015em] text-monolith-fg">
+            Zegar przerw
+          </h2>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => timer.adjustSeconds(-15)}
-            aria-label="Odejmij 15 sekund przerwy"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border-subtle bg-subtle px-3 text-sm font-medium text-ink transition-colors hover:border-sage"
-          >
-            -15s
-          </button>
-
-          {timer.status === "running" ? (
-            <button
-              type="button"
-              onClick={timer.pause}
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-clay px-4 text-sm font-semibold text-white transition-colors hover:opacity-95"
-            >
-              <Pause className="h-4 w-4" aria-hidden="true" />
-              Pauza
-            </button>
-          ) : timer.status === "paused" ? (
-            <button
-              type="button"
-              onClick={timer.resume}
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-sage px-4 text-sm font-semibold text-white transition-colors hover:opacity-95"
-            >
-              <Play className="h-4 w-4" aria-hidden="true" />
-              Wznów
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => timer.start()}
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-sage px-4 text-sm font-semibold text-white transition-colors hover:opacity-95"
-            >
-              <Play className="h-4 w-4" aria-hidden="true" />
-              Start
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => timer.adjustSeconds(15)}
-            aria-label="Dodaj 15 sekund przerwy"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border-subtle bg-subtle px-3 text-sm font-medium text-ink transition-colors hover:border-sage"
-          >
-            +15s
-          </button>
-
-          <button
-            type="button"
-            onClick={() => timer.reset()}
-            aria-label="Resetuj timer przerwy"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border-subtle bg-canvas px-3 text-sm font-medium text-muted transition-colors hover:text-ink"
-          >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
+        <span className="tabular-nums rounded-[var(--ui-radius-sm)] border border-monolith-line bg-monolith/60 px-2.5 py-1 font-mono text-xs font-medium text-monolith-muted">
+          Cel: {formatMmSs(timer.durationSec)}
+        </span>
       </div>
 
-      {/* Subtle progress bar */}
-      <div
-        className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-subtle"
-        aria-hidden="true"
-      >
-        <div
-          className="h-full rounded-full bg-sage transition-[width] duration-300"
-          style={{
-            width: `${
-              timer.status === "idle"
-                ? 0
-                : timer.status === "completed"
-                  ? 100
-                  : progressPct
-            }%`,
-          }}
+      {/* Turrell Skyspace Oculus Aperture */}
+      <div className="relative mx-auto aspect-square w-full max-w-[16rem] overflow-hidden rounded-full border-2 border-monolith-brass/45 shadow-[inset_0_0_28px_rgb(0_0_0/0.45),0_18px_36px_-14px_rgb(0_0_0/0.65)] sm:max-w-[18.5rem]">
+        <img
+          src={GENERATED_ASSETS.oculusTimer}
+          alt="Okrągły świetlik sufitowy w koncentrycznych stopniach terakoty i tynku otwarty na błękit pruski"
+          className="block h-full w-full object-cover"
         />
+        <svg
+          viewBox="0 0 400 400"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full"
+        >
+          <circle
+            cx="200"
+            cy="200"
+            r="74"
+            fill="none"
+            stroke="var(--ui-monolith-brass)"
+            strokeOpacity="0.4"
+            strokeWidth="1.5"
+          />
+          <circle
+            cx="200"
+            cy="200"
+            r={OCULUS_RADIUS}
+            fill="none"
+            stroke="var(--ui-monolith-fg)"
+            strokeOpacity="0.22"
+            strokeWidth="4"
+          />
+          <circle
+            cx="200"
+            cy="200"
+            r={OCULUS_RADIUS}
+            fill="none"
+            stroke="var(--ui-monolith-accent)"
+            strokeWidth="5"
+            strokeLinecap="round"
+            strokeDasharray={OCULUS_CIRCUMFERENCE.toFixed(2)}
+            strokeDashoffset={dashOffset.toFixed(2)}
+            transform="rotate(-90 200 200)"
+            className="transition-[stroke-dashoffset] duration-300"
+          />
+        </svg>
+
+        <div
+          aria-live="polite"
+          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-4 text-center"
+        >
+          <span className="tabular-nums font-mono text-[clamp(1.75rem,4vw,2.35rem)] font-semibold leading-none tracking-[-0.03em] text-monolith-fg drop-shadow-[0_2px_12px_rgb(10_18_32/0.8)]">
+            {formatMmSs(timer.remainingSec)}
+          </span>
+          <span className="mt-1.5 max-w-[11rem] font-mono text-[0.68rem] font-medium uppercase tracking-[0.09em] text-monolith-brass drop-shadow-[0_1px_8px_rgb(10_18_32/0.85)]">
+            {statusLabel}
+          </span>
+        </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <span className="text-xs text-muted">Szybki start:</span>
-        {PRESET_SECONDS.map((sec) => (
+      {/* Primary Controls */}
+      <div className="grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          onClick={() => timer.adjustSeconds(-15)}
+          aria-label="Odejmij 15 sekund przerwy"
+          className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[2px] border border-monolith-line bg-monolith/60 px-2 font-mono text-sm font-semibold tabular-nums text-monolith-fg transition-colors hover:border-monolith-brass ${FOCUS_RING_CLASS}`}
+        >
+          -15s
+        </button>
+
+        {timer.status === "running" ? (
           <button
-            key={sec}
             type="button"
-            onClick={() => timer.start(sec)}
-            className={`inline-flex min-h-11 items-center justify-center rounded-xl border px-3 text-xs font-medium tabular-nums transition-colors ${
-              timer.durationSec === sec && timer.status === "running"
-                ? "border-sage bg-sage/15 text-sage"
-                : "border-border-subtle bg-canvas text-ink hover:border-sage/60"
-            }`}
+            onClick={timer.pause}
+            className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border border-monolith-accent bg-monolith-accent px-3 font-mono text-sm font-semibold text-basalt transition-opacity hover:opacity-90 ${FOCUS_RING_CLASS}`}
           >
-            {sec} s
+            <Pause className="h-4 w-4" aria-hidden="true" />
+            Pauza
           </button>
-        ))}
+        ) : timer.status === "paused" ? (
+          <button
+            type="button"
+            onClick={timer.resume}
+            className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border border-monolith-accent bg-monolith-accent px-3 font-mono text-sm font-semibold text-basalt transition-opacity hover:opacity-90 ${FOCUS_RING_CLASS}`}
+          >
+            <Play className="h-4 w-4" aria-hidden="true" />
+            Wznów
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => timer.start()}
+            className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border border-monolith-accent bg-monolith-accent px-3 font-mono text-sm font-semibold text-basalt transition-opacity hover:opacity-90 ${FOCUS_RING_CLASS}`}
+          >
+            <Play className="h-4 w-4" aria-hidden="true" />
+            Start
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => timer.adjustSeconds(15)}
+          aria-label="Dodaj 15 sekund przerwy"
+          className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[2px] border border-monolith-line bg-monolith/60 px-2 font-mono text-sm font-semibold tabular-nums text-monolith-fg transition-colors hover:border-monolith-brass ${FOCUS_RING_CLASS}`}
+        >
+          +15s
+        </button>
       </div>
+
+      {/* Presets */}
+      <div className="grid grid-cols-3 gap-2">
+        {PRESET_SECONDS.map((sec) => {
+          const isActive =
+            timer.durationSec === sec && timer.status === "running";
+          return (
+            <button
+              key={sec}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => timer.start(sec)}
+              className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[2px] border px-2 font-mono text-xs font-semibold tabular-nums transition-colors ${
+                isActive
+                  ? "border-monolith-brass bg-monolith-brass/25 text-monolith-fg"
+                  : "border-monolith-line bg-monolith/40 text-monolith-muted hover:border-monolith-brass hover:text-monolith-fg"
+              } ${FOCUS_RING_CLASS}`}
+            >
+              {sec} s
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Skip / Reset */}
+      <button
+        type="button"
+        onClick={() => timer.reset()}
+        aria-label="Resetuj timer przerwy"
+        className={`inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] border border-monolith-line bg-transparent px-3 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-monolith-muted transition-colors hover:border-monolith-brass hover:text-monolith-fg ${FOCUS_RING_CLASS}`}
+      >
+        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+        Pomiń przerwę
+      </button>
     </section>
   );
 }
