@@ -296,5 +296,121 @@ describe("BottomTabBar, IosInstallBanner & TodayClient UI (S10)", () => {
     expect(screen.queryByRole("button", { name: "+250 ml" })).toBeNull();
     expect(screen.queryByRole("button", { name: "+500 ml" })).toBeNull();
     expect(screen.queryByText(/Nawodnienie/i)).toBeNull();
+    expect(
+      document.querySelector('img[src="/assets/generated/scarpa-cistern-basin.jpg"]')
+    ).toBeNull();
+  });
+
+  it("renders Forma i Światło architectural hero, 7-pillar monolith colonnade, Scarpa cistern, and guilt-free inline reschedule", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ok: true,
+        data: {
+          movedToDay: 5,
+          schedule: {
+            entries: [
+              {
+                dayOfWeek: 4,
+                dayLabelPl: "Piątek",
+                dayType: "REST",
+                templateId: null,
+                templateNamePl: null,
+              },
+              {
+                dayOfWeek: 5,
+                dayLabelPl: "Sobota",
+                dayType: "TRAINING",
+                templateId: "tpl-1",
+                templateNamePl: "Góra ciała — spokojna siła",
+              },
+            ],
+          },
+        },
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = render(
+      <TodayClient initialDashboard={BASE_DASHBOARD} />
+    );
+
+    // 1. Hero pavilion with architectural photograph & h1 greeting containing displayName
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading.textContent).toContain("Kasia");
+    expect(
+      container.querySelector(
+        'img[src="/assets/generated/forma-chamber-dzisiaj.jpg"]'
+      )
+    ).not.toBeNull();
+
+    // 2. 7-Pillar Sculptural Monolith Colonnade & all 4 monolith archetypes
+    expect(
+      container.querySelector(
+        'img[src="/assets/generated/forma-colonnade-rhythm.jpg"]'
+      )
+    ).not.toBeNull();
+    expect(
+      container.querySelector('img[src="/assets/generated/monolith-done.jpg"]')
+    ).not.toBeNull();
+    expect(
+      container.querySelector(
+        'img[src="/assets/generated/monolith-strength.jpg"]'
+      )
+    ).not.toBeNull();
+    expect(
+      container.querySelector(
+        'img[src="/assets/generated/monolith-recovery.jpg"]'
+      )
+    ).not.toBeNull();
+    expect(
+      container.querySelector('img[src="/assets/generated/monolith-rest.jpg"]')
+    ).not.toBeNull();
+
+    // 3. Rescue sanctuary & Scarpa cistern photography + preserved heading
+    expect(
+      container.querySelector(
+        'img[src="/assets/generated/forma-sanctuary-rescue.jpg"]'
+      )
+    ).not.toBeNull();
+    expect(
+      container.querySelector(
+        'img[src="/assets/generated/scarpa-cistern-basin.jpg"]'
+      )
+    ).not.toBeNull();
+    expect(
+      screen.getByRole("heading", { name: /Nawodnienie i białko/i })
+    ).toBeTruthy();
+
+    // 4. Every rendered button and link enforces >= 44px touch target (min-h-11) & visible focus ring
+    for (const el of [
+      ...screen.getAllByRole("button"),
+      ...screen.getAllByRole("link"),
+    ]) {
+      expect(el.className).toContain("min-h-11");
+      expect(el.className).toContain("focus-visible:outline");
+    }
+
+    // 5. Inline guilt-free reschedule flow
+    const rescheduleBtn = screen.getByRole("button", {
+      name: /Przesuń trening/i,
+    });
+    await user.click(rescheduleBtn);
+
+    const saturdayBtn = screen.getByRole("button", {
+      name: /Sobota \(Regeneracja\)/i,
+    });
+    await user.click(saturdayBtn);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/schedule/reschedule",
+        expect.objectContaining({ method: "POST" })
+      );
+    });
+    expect(
+      screen.getByText(/Przeniesiono trening na dzień Sobota bez żadnej kary/i)
+    ).toBeTruthy();
   });
 });
