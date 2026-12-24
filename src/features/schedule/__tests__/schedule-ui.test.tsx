@@ -156,6 +156,28 @@ describe("ScheduleClient UI (/plan)", () => {
     expect(
       screen.getByText(/dodaniu ForFit do ekranu początkowego/i)
     ).toBeTruthy();
+
+    const images = Array.from(document.querySelectorAll("img"));
+    expect(
+      images.some((img) =>
+        img.getAttribute("src")?.includes("/assets/generated/forma-colonnade-rhythm.jpg")
+      )
+    ).toBe(true);
+    expect(
+      images.filter((img) =>
+        img.getAttribute("src")?.includes("/assets/generated/monolith-strength.jpg")
+      )
+    ).toHaveLength(3);
+    expect(
+      images.filter((img) =>
+        img.getAttribute("src")?.includes("/assets/generated/monolith-recovery.jpg")
+      )
+    ).toHaveLength(2);
+    expect(
+      images.filter((img) =>
+        img.getAttribute("src")?.includes("/assets/generated/monolith-rest.jpg")
+      )
+    ).toHaveLength(2);
   });
 
   it("performs guilt-free 1-tap Przesuń trening via POST /api/schedule/reschedule", async () => {
