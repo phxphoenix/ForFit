@@ -9,7 +9,7 @@ export default async function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-canvas px-4 py-8 pt-[calc(2rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))]">
+    <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-canvas px-4 py-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-10">
       <AuthFormCard mode="login" />
     </main>
   );

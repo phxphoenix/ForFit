@@ -60,8 +60,8 @@ describe("RescueClient UI (S5)", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders rescue routines with Polish energy badges and auto-selects routine matching ?slug=", () => {
-    render(
+  it("renders twilight sanctuary hero, Polish energy badges, and auto-selects routine matching ?slug=", () => {
+    const { container } = render(
       <RescueClient
         userId="user-1"
         routines={TEST_ROUTINES}
@@ -69,15 +69,25 @@ describe("RescueClient UI (S5)", () => {
       />
     );
 
-    expect(screen.getByText("Sesje ratunkowe")).toBeInTheDocument();
-    expect(screen.getByText("Niska energia")).toBeInTheDocument();
-    expect(screen.getByText("Umiarkowana energia")).toBeInTheDocument();
     expect(
-      screen.getByRole("region", { name: /Wybrana sesja: Szybka siła w 15 minut/i })
+      screen.getByRole("heading", { level: 1, name: "Sesje ratunkowe" })
+    ).toBeInTheDocument();
+    const heroImg = container.querySelector(
+      'img[src="/assets/generated/forma-sanctuary-rescue.jpg"]'
+    );
+    expect(heroImg).toBeInTheDocument();
+    expect(screen.getByText("Niska energia")).toBeInTheDocument();
+    expect(screen.getAllByText("Umiarkowana energia").length).toBeGreaterThanOrEqual(
+      1
+    );
+    expect(
+      screen.getByRole("region", {
+        name: /Wybrana sesja: Szybka siła w 15 minut/i,
+      })
     ).toBeInTheDocument();
   });
 
-  it("runs 1-tap guided interval player with SVG illustration, step controls, and completes rhythm credit", async () => {
+  it("runs 1-tap guided interval player with Modulor SVG, breathing horizon, step list, and completes rhythm credit", async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
@@ -122,24 +132,37 @@ describe("RescueClient UI (S5)", () => {
       name: /Rozpocznij sesję ratunkową/i,
     });
     expect(startButtons.length).toBeGreaterThanOrEqual(2);
+    expect(startButtons[0]?.className).toContain("min-h-11");
     await user.click(startButtons[0]!);
 
-    // Active guided player displays step title, SVG illustration, tabular countdown, and cue
+    // Active guided player displays step title heading, Modulor SVG illustration, tabular countdown, and cue
     expect(screen.getByText("Krok 1 z 2")).toBeInTheDocument();
-    expect(screen.getByText("Spokojny oddech przeponowy")).toBeInTheDocument();
     expect(
-      screen.getByText("Wdech nosem przez 4 sekundy, wydech 6 sekund.")
+      screen.getByRole("heading", { name: "Spokojny oddech przeponowy" })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("img", { name: /Ilustracja techniki: Spokojny oddech przeponowy/i })
+      screen.getAllByText("Wdech nosem przez 4 sekundy, wydech 6 sekund.").length
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getByRole("img", {
+        name: /Ilustracja techniki: Spokojny oddech przeponowy/i,
+      })
     ).toBeInTheDocument();
-    expect(screen.getByText("01:30")).toBeInTheDocument();
+    expect(screen.getAllByText("01:30").length).toBeGreaterThanOrEqual(1);
+
+    // Notes input uses >= 16px text-base and visible focus ring
+    const notesInput = screen.getByLabelText(/Krótka notatka/i);
+    expect(notesInput.className).toContain("text-base");
+    expect(notesInput.className).toContain("focus-visible:outline");
+    expect(notesInput.className).not.toContain(["focus:outline", "none"].join("-"));
 
     // Skip to next step
     await user.click(screen.getByRole("button", { name: /Pomiń krok/i }));
     expect(screen.getByText("Krok 2 z 2")).toBeInTheDocument();
-    expect(screen.getByText("Koci grzbiet w klęku")).toBeInTheDocument();
-    expect(screen.getByText("02:00")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Koci grzbiet w klęku" })
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("02:00").length).toBeGreaterThanOrEqual(1);
 
     // Complete session early / finish & credit rhythm
     const completeBtn = screen.getByRole("button", {
@@ -162,5 +185,8 @@ describe("RescueClient UI (S5)", () => {
     expect(
       screen.getByText(/Dzisiejsze przypomnienia zostały wyciszone/i)
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Zobacz Twój rytm/i })
+    ).toHaveAttribute("href", "/rytm");
   });
 });

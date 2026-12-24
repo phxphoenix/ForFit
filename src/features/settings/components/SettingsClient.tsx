@@ -2,15 +2,16 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { Bell, Droplets, LogOut, Moon, Sun, Target } from "lucide-react";
 import {
-  Bell,
-  CheckCircle2,
-  Droplets,
-  LogOut,
-  Moon,
-  Sun,
-  Target,
-} from "lucide-react";
+  ActionButton,
+  EditorialHeader,
+  EditorialInput,
+  EditorialSelect,
+  EditorialSurface,
+  StatusBanner,
+} from "@/components/ui/editorial-primitives";
+import { FOCUS_RING_CLASS } from "@/components/ui/theme-constants";
 import type { ThemeMode, UserSettingsDto } from "@/lib/contracts";
 
 type SettingsClientProps = {
@@ -113,8 +114,8 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
     await persistSettings(
       { theme: nextTheme },
       nextTheme === "dark"
-        ? "Włączono motyw Evening Moss (ciemny)."
-        : "Włączono motyw Warm Stone & Eucalyptus (jasny)."
+        ? "Włączono motyw Ciemny · Nocny Skyspace."
+        : "Włączono motyw Jasny · Wapienny Dzień."
     );
   }
 
@@ -158,319 +159,362 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
   const timezoneKnown = TIMEZONE_OPTIONS.some((opt) => opt.value === timezone);
 
   return (
-    <div className="flex flex-col gap-5 pb-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">
-          Ustawienia
-        </h1>
-        <p className="text-sm text-muted">
-          {user.displayName} ({user.email})
-          {user.isDemo ? " · Konto Demo" : ""}
-        </p>
-      </header>
+    <div className="flex flex-col gap-6 pb-8">
+      <EditorialHeader
+        eyebrow="Ustawienia Pawilonu"
+        title="Ustawienia"
+        lead={`${user.displayName} (${user.email})${user.isDemo ? " · Konto Demo" : ""}`}
+      />
 
       {errorMessage ? (
-        <div
-          role="alert"
-          className="rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
-        >
-          {errorMessage}
-        </div>
+        <StatusBanner tone="danger">{errorMessage}</StatusBanner>
       ) : null}
 
       {statusMessage ? (
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-2xl border border-sage/30 bg-sage/10 px-4 py-3 text-sm text-ink"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-sage" aria-hidden="true" />
-          <span>{statusMessage}</span>
-        </div>
+        <StatusBanner tone="success">{statusMessage}</StatusBanner>
       ) : null}
 
       {/* Appearance / Theme */}
-      <section className="rounded-3xl border border-border-subtle bg-surface p-5 shadow-sm">
-        <h2 className="text-base font-semibold text-ink">Wygląd i spokój oczu</h2>
-        <p className="mt-1 text-sm text-muted">
-          Wybierz paletę dopasowaną do pory dnia.
-        </p>
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => handleThemeSwitch("light")}
-            aria-pressed={theme === "light"}
-            className={`flex min-h-11 items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors ${
-              theme === "light"
-                ? "border-sage bg-sage/10 text-ink"
-                : "border-border-subtle bg-canvas text-muted hover:text-ink"
-            }`}
-          >
-            <Sun className="h-5 w-5 shrink-0 text-clay" aria-hidden="true" />
-            <div className="flex flex-col">
-              <span className="text-sm font-medium text-ink">
-                Jasny — Warm Stone &amp; Eucalyptus
-              </span>
-              <span className="text-xs text-muted">Ciepły kamień i szałwia</span>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleThemeSwitch("dark")}
-            aria-pressed={theme === "dark"}
-            className={`flex min-h-11 items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors ${
-              theme === "dark"
-                ? "border-sage bg-sage/15 text-ink"
-                : "border-border-subtle bg-canvas text-muted hover:text-ink"
-            }`}
-          >
-            <Moon className="h-5 w-5 shrink-0 text-sage" aria-hidden="true" />
-            <div className="flex flex-col">
-              <span className="text-sm font-medium text-ink">
-                Ciemny — Evening Moss
-              </span>
-              <span className="text-xs text-muted">Wieczorny mech i ukojenie</span>
-            </div>
-          </button>
-        </div>
-      </section>
-
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-        {/* Weekly Rhythm */}
-        <section className="rounded-3xl border border-border-subtle bg-surface p-5 shadow-sm">
-          <div className="flex items-center gap-2">
-            <Target className="h-5 w-5 text-sage" aria-hidden="true" />
-            <h2 className="text-base font-semibold text-ink">
-              Tygodniowy rytm treningów
-            </h2>
-          </div>
-          <p className="mt-1 text-sm text-muted">
-            Wybierz cel od 1 do 6 sesji tygodniowo. Co najmniej 1 dzień zawsze
-            zostaje na spokojną regenerację.
+      <EditorialSurface variant="slab" padding="lg">
+        <section aria-labelledby="settings-theme-heading">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-terracotta">
+            Polaryzacja światła
           </p>
-          <div
-            role="group"
-            aria-label="Docelowa liczba treningów w tygodniu"
-            className="mt-4 grid grid-cols-6 gap-2"
+          <h2
+            id="settings-theme-heading"
+            className="mt-1 font-display text-xl font-bold tracking-[-0.02em] text-ink"
           >
-            {[1, 2, 3, 4, 5, 6].map((count) => {
-              const active = targetSessionsPerWeek === count;
-              return (
+            Wygląd i spokój oczu
+          </h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted">
+            Wybierz jasny tynk wapienny lub ciemny nocny skyspace dopasowany do
+            pory dnia.
+          </p>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => void handleThemeSwitch("light")}
+              aria-pressed={theme === "light"}
+              className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-[var(--ui-radius-sm)] border px-4 py-3.5 text-left transition-colors ${FOCUS_RING_CLASS} ${
+                theme === "light"
+                  ? "border-primary border-l-4 border-l-brass bg-accent-soft text-ink"
+                  : "border-border-subtle bg-canvas text-muted hover:border-primary hover:text-ink"
+              }`}
+            >
+              <Sun
+                className="h-5 w-5 shrink-0 text-terracotta"
+                aria-hidden="true"
+              />
+              <div className="flex flex-col">
+                <span className="text-sm font-semibold text-ink">
+                  Jasny · Wapienny Dzień
+                </span>
+                <span className="text-xs text-muted">
+                  Słoneczny tynk wapienny i błękit pruski
+                </span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleThemeSwitch("dark")}
+              aria-pressed={theme === "dark"}
+              className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-[var(--ui-radius-sm)] border px-4 py-3.5 text-left transition-colors ${FOCUS_RING_CLASS} ${
+                theme === "dark"
+                  ? "border-primary border-l-4 border-l-brass bg-accent-soft text-ink"
+                  : "border-border-subtle bg-canvas text-muted hover:border-primary hover:text-ink"
+              }`}
+            >
+              <Moon
+                className="h-5 w-5 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+              <div className="flex flex-col">
+                <span className="text-sm font-semibold text-ink">
+                  Ciemny · Nocny Skyspace
+                </span>
+                <span className="text-xs text-muted">
+                  Nocny bazalt i ciepły bursztyn
+                </span>
+              </div>
+            </button>
+          </div>
+        </section>
+      </EditorialSurface>
+
+      <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+          {/* Weekly Rhythm */}
+          <EditorialSurface
+            variant="slab"
+            padding="lg"
+            className="lg:col-span-6"
+          >
+            <section aria-labelledby="settings-rhythm-heading">
+              <div className="flex items-center gap-2.5">
+                <Target className="h-5 w-5 text-primary" aria-hidden="true" />
+                <div>
+                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-terracotta">
+                    Kolumnada tygodnia
+                  </p>
+                  <h2
+                    id="settings-rhythm-heading"
+                    className="font-display text-lg font-bold tracking-[-0.02em] text-ink"
+                  >
+                    Tygodniowy rytm treningów
+                  </h2>
+                </div>
+              </div>
+              <p className="mt-2 text-sm leading-relaxed text-muted">
+                Wybierz cel od 1 do 6 sesji tygodniowo. Co najmniej 1 dzień
+                zawsze zostaje na spokojną regenerację.
+              </p>
+              <div
+                role="group"
+                aria-label="Docelowa liczba treningów w tygodniu"
+                className="mt-4 grid grid-cols-6 gap-2"
+              >
+                {[1, 2, 3, 4, 5, 6].map((count) => {
+                  const active = targetSessionsPerWeek === count;
+                  return (
+                    <button
+                      key={count}
+                      type="button"
+                      onClick={() => setTargetSessionsPerWeek(count)}
+                      aria-pressed={active}
+                      className={`min-h-11 min-w-11 cursor-pointer rounded-[var(--ui-radius-sm)] border font-mono text-base font-semibold tabular-nums transition-colors ${FOCUS_RING_CLASS} ${
+                        active
+                          ? "border-primary bg-primary text-primary-fg"
+                          : "border-border-subtle bg-canvas text-ink hover:border-primary hover:bg-accent-soft"
+                      }`}
+                    >
+                      {count}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </EditorialSurface>
+
+          {/* Optional Nutrition & Hydration */}
+          <EditorialSurface
+            variant="slab"
+            padding="lg"
+            className="lg:col-span-6"
+          >
+            <section aria-labelledby="settings-nutrition-heading">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start gap-2.5">
+                  <Droplets
+                    className="mt-0.5 h-5 w-5 shrink-0 text-primary"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-terracotta">
+                      Cysterna i Białko
+                    </p>
+                    <h2
+                      id="settings-nutrition-heading"
+                      className="font-display text-lg font-bold tracking-[-0.02em] text-ink"
+                    >
+                      Nawodnienie i lekkie makro
+                    </h2>
+                    <p className="mt-1 text-sm leading-relaxed text-muted">
+                      Gdy wyłączysz moduł, zniknie z ekranu Dzisiaj i nawigacji,
+                      a dotychczasowe wpisy pozostaną bezpieczne.
+                    </p>
+                  </div>
+                </div>
+
                 <button
-                  key={count}
                   type="button"
-                  onClick={() => setTargetSessionsPerWeek(count)}
-                  aria-pressed={active}
-                  className={`min-h-11 min-w-11 rounded-2xl border text-base font-semibold tabular-nums transition-colors ${
-                    active
-                      ? "border-sage bg-sage text-white"
-                      : "border-border-subtle bg-canvas text-ink hover:bg-subtle"
+                  role="switch"
+                  aria-checked={nutritionEnabled}
+                  aria-label="Moduł żywienia i nawodnienia"
+                  onClick={() => setNutritionEnabled((prev) => !prev)}
+                  className={`inline-flex min-h-11 min-w-16 shrink-0 cursor-pointer items-center rounded-full border px-1.5 transition-colors ${FOCUS_RING_CLASS} ${
+                    nutritionEnabled
+                      ? "justify-end border-primary bg-primary"
+                      : "justify-start border-border-subtle bg-subtle"
                   }`}
                 >
-                  {count}
+                  <span className="h-7 w-7 rounded-full bg-surface shadow-xs" />
                 </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Optional Nutrition & Hydration */}
-        <section className="rounded-3xl border border-border-subtle bg-surface p-5 shadow-sm">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-start gap-2.5">
-              <Droplets
-                className="mt-0.5 h-5 w-5 shrink-0 text-sage"
-                aria-hidden="true"
-              />
-              <div>
-                <h2 className="text-base font-semibold text-ink">
-                  Nawodnienie i lekkie makro
-                </h2>
-                <p className="mt-1 text-sm text-muted">
-                  Gdy wyłączysz moduł, zniknie z ekranu Dzisiaj i nawigacji, a
-                  dotychczasowe wpisy pozostaną bezpieczne.
-                </p>
               </div>
-            </div>
 
-            <button
-              type="button"
-              role="switch"
-              aria-checked={nutritionEnabled}
-              aria-label="Moduł żywienia i nawodnienia"
-              onClick={() => setNutritionEnabled((prev) => !prev)}
-              className={`inline-flex min-h-11 min-w-16 shrink-0 items-center rounded-full border px-1.5 transition-colors ${
-                nutritionEnabled
-                  ? "justify-end border-sage bg-sage"
-                  : "justify-start border-border-subtle bg-subtle"
-              }`}
-            >
-              <span className="h-7 w-7 rounded-full bg-surface shadow-sm" />
-            </button>
-          </div>
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="settings-water-goal"
+                    className="text-sm font-medium text-ink"
+                  >
+                    Cel wody (ml)
+                  </label>
+                  <EditorialInput
+                    id="settings-water-goal"
+                    name="waterGoalMl"
+                    type="number"
+                    inputMode="numeric"
+                    min={500}
+                    max={8000}
+                    step={50}
+                    value={waterGoalMl}
+                    onChange={(e) => setWaterGoalMl(e.target.value)}
+                    className="tabular-nums"
+                  />
+                </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="settings-water-goal"
-                className="text-sm font-medium text-ink"
-              >
-                Cel wody (ml)
-              </label>
-              <input
-                id="settings-water-goal"
-                name="waterGoalMl"
-                type="number"
-                inputMode="numeric"
-                min={500}
-                max={8000}
-                step={50}
-                value={waterGoalMl}
-                onChange={(e) => setWaterGoalMl(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-border-subtle bg-canvas px-3.5 py-2.5 text-base tabular-nums text-ink focus:border-sage focus:outline-none"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="settings-protein-goal"
-                className="text-sm font-medium text-ink"
-              >
-                Cel białka (g)
-              </label>
-              <input
-                id="settings-protein-goal"
-                name="proteinGoalG"
-                type="number"
-                inputMode="numeric"
-                min={20}
-                max={400}
-                step={5}
-                value={proteinGoalG}
-                onChange={(e) => setProteinGoalG(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-border-subtle bg-canvas px-3.5 py-2.5 text-base tabular-nums text-ink focus:border-sage focus:outline-none"
-              />
-            </div>
-          </div>
-        </section>
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="settings-protein-goal"
+                    className="text-sm font-medium text-ink"
+                  >
+                    Cel białka (g)
+                  </label>
+                  <EditorialInput
+                    id="settings-protein-goal"
+                    name="proteinGoalG"
+                    type="number"
+                    inputMode="numeric"
+                    min={20}
+                    max={400}
+                    step={5}
+                    value={proteinGoalG}
+                    onChange={(e) => setProteinGoalG(e.target.value)}
+                    className="tabular-nums"
+                  />
+                </div>
+              </div>
+            </section>
+          </EditorialSurface>
+        </div>
 
         {/* Quiet Hours & Timezone */}
-        <section className="rounded-3xl border border-border-subtle bg-surface p-5 shadow-sm">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-start gap-2.5">
-              <Bell
-                className="mt-0.5 h-5 w-5 shrink-0 text-clay"
-                aria-hidden="true"
-              />
-              <div>
-                <h2 className="text-base font-semibold text-ink">
-                  Spokojne przypomnienia i cisza nocna
-                </h2>
-                <p className="mt-1 text-sm text-muted">
-                  Nigdy nie wysyłamy powiadomień w dni odpoczynku, w ciszy
-                  nocnej ani po ukończonym już treningu.
-                </p>
+        <EditorialSurface variant="slab" padding="lg">
+          <section aria-labelledby="settings-reminders-heading">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-2.5">
+                <Bell
+                  className="mt-0.5 h-5 w-5 shrink-0 text-terracotta"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-terracotta">
+                    Cisza i strefa czasu
+                  </p>
+                  <h2
+                    id="settings-reminders-heading"
+                    className="font-display text-lg font-bold tracking-[-0.02em] text-ink"
+                  >
+                    Spokojne przypomnienia i cisza nocna
+                  </h2>
+                  <p className="mt-1 text-sm leading-relaxed text-muted">
+                    Nigdy nie wysyłamy powiadomień w dni odpoczynku, w ciszy
+                    nocnej ani po ukończonym już treningu.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={remindersEnabled}
+                aria-label="Przypomnienia o treningu"
+                onClick={() => setRemindersEnabled((prev) => !prev)}
+                className={`inline-flex min-h-11 min-w-16 shrink-0 cursor-pointer items-center rounded-full border px-1.5 transition-colors ${FOCUS_RING_CLASS} ${
+                  remindersEnabled
+                    ? "justify-end border-primary bg-primary"
+                    : "justify-start border-border-subtle bg-subtle"
+                }`}
+              >
+                <span className="h-7 w-7 rounded-full bg-surface shadow-xs" />
+              </button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="settings-quiet-start"
+                  className="text-sm font-medium text-ink"
+                >
+                  Początek ciszy nocnej
+                </label>
+                <EditorialInput
+                  id="settings-quiet-start"
+                  name="quietHoursStart"
+                  type="time"
+                  value={quietHoursStart}
+                  onChange={(e) => setQuietHoursStart(e.target.value)}
+                  className="tabular-nums"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="settings-quiet-end"
+                  className="text-sm font-medium text-ink"
+                >
+                  Koniec ciszy nocnej
+                </label>
+                <EditorialInput
+                  id="settings-quiet-end"
+                  name="quietHoursEnd"
+                  type="time"
+                  value={quietHoursEnd}
+                  onChange={(e) => setQuietHoursEnd(e.target.value)}
+                  className="tabular-nums"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="settings-timezone"
+                  className="text-sm font-medium text-ink"
+                >
+                  Strefa czasowa
+                </label>
+                <EditorialSelect
+                  id="settings-timezone"
+                  name="timezone"
+                  value={timezone}
+                  onChange={(e) => setTimezone(e.target.value)}
+                >
+                  {TIMEZONE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                  {!timezoneKnown ? (
+                    <option value={timezone}>{timezone}</option>
+                  ) : null}
+                </EditorialSelect>
               </div>
             </div>
+          </section>
+        </EditorialSurface>
 
-            <button
-              type="button"
-              role="switch"
-              aria-checked={remindersEnabled}
-              aria-label="Przypomnienia o treningu"
-              onClick={() => setRemindersEnabled((prev) => !prev)}
-              className={`inline-flex min-h-11 min-w-16 shrink-0 items-center rounded-full border px-1.5 transition-colors ${
-                remindersEnabled
-                  ? "justify-end border-sage bg-sage"
-                  : "justify-start border-border-subtle bg-subtle"
-              }`}
-            >
-              <span className="h-7 w-7 rounded-full bg-surface shadow-sm" />
-            </button>
-          </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <ActionButton
+            type="submit"
+            variant="primary"
+            disabled={isSaving || isLoggingOut}
+            className="w-full sm:w-auto sm:min-w-56"
+          >
+            {isSaving ? "Zapisywanie..." : "Zapisz ustawienia"}
+          </ActionButton>
 
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="settings-quiet-start"
-                className="text-sm font-medium text-ink"
-              >
-                Początek ciszy nocnej
-              </label>
-              <input
-                id="settings-quiet-start"
-                name="quietHoursStart"
-                type="time"
-                value={quietHoursStart}
-                onChange={(e) => setQuietHoursStart(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-border-subtle bg-canvas px-3.5 py-2.5 text-base tabular-nums text-ink focus:border-sage focus:outline-none"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="settings-quiet-end"
-                className="text-sm font-medium text-ink"
-              >
-                Koniec ciszy nocnej
-              </label>
-              <input
-                id="settings-quiet-end"
-                name="quietHoursEnd"
-                type="time"
-                value={quietHoursEnd}
-                onChange={(e) => setQuietHoursEnd(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-border-subtle bg-canvas px-3.5 py-2.5 text-base tabular-nums text-ink focus:border-sage focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="mt-4 flex flex-col gap-1.5">
-            <label
-              htmlFor="settings-timezone"
-              className="text-sm font-medium text-ink"
-            >
-              Strefa czasowa
-            </label>
-            <select
-              id="settings-timezone"
-              name="timezone"
-              value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
-              className="min-h-11 w-full rounded-xl border border-border-subtle bg-canvas px-3.5 py-2.5 text-base text-ink focus:border-sage focus:outline-none"
-            >
-              {TIMEZONE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-              {!timezoneKnown ? (
-                <option value={timezone}>{timezone}</option>
-              ) : null}
-            </select>
-          </div>
-        </section>
-
-        <button
-          type="submit"
-          disabled={isSaving || isLoggingOut}
-          className="inline-flex min-h-11 w-full items-center justify-center rounded-2xl bg-sage px-5 py-3 text-base font-medium text-white transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {isSaving ? "Zapisywanie..." : "Zapisz ustawienia"}
-        </button>
+          <ActionButton
+            type="button"
+            variant="danger"
+            onClick={() => void handleLogout()}
+            disabled={isLoggingOut}
+            className="w-full sm:w-auto"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            {isLoggingOut ? "Wylogowywanie..." : "Wyloguj się"}
+          </ActionButton>
+        </div>
       </form>
-
-      <div className="pt-2">
-        <button
-          type="button"
-          onClick={handleLogout}
-          disabled={isLoggingOut}
-          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-surface px-5 py-3 text-base font-medium text-danger transition-colors hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <LogOut className="h-4 w-4" aria-hidden="true" />
-          {isLoggingOut ? "Wylogowywanie..." : "Wyloguj się"}
-        </button>
-      </div>
     </div>
   );
 }

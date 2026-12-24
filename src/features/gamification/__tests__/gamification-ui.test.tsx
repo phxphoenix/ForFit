@@ -156,6 +156,22 @@ describe("GamificationClient UI (/rytm)", () => {
 
     const refreshBtn = screen.getByRole("button", { name: /Odśwież rytm/i });
     expect(refreshBtn.className).toContain("min-h-11");
+
+    expect(
+      screen.getByRole("region", { name: /Rytm tego tygodnia/i })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("region", { name: /Spokojne odznaki/i })
+    ).toBeTruthy();
+
+    const artifactsImg = document.querySelector(
+      'img[src="/assets/generated/forma-scarpa-artifacts.jpg"]'
+    );
+    expect(artifactsImg).toBeTruthy();
+
+    for (const link of screen.getAllByRole("link")) {
+      expect(link.className).toContain("min-h-11");
+    }
   });
 
   it("refreshes overview via GET /api/gamification and renders updated state", async () => {

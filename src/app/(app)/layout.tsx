@@ -21,14 +21,19 @@ export default async function AuthenticatedAppLayout({
   const settings = await getUserSettings(db, user.id);
 
   return (
-    <div className="min-h-[100dvh] bg-canvas text-ink pb-[calc(5.25rem+env(safe-area-inset-bottom))]">
+    <div className="min-h-[100dvh] bg-canvas text-ink pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:pb-0">
       <SwAndThemeSync theme={settings.theme} />
-      <TopQuickNav />
-      <main className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-4">
+      <TopQuickNav
+        primarySlot={
+          <BottomTabBar nutritionEnabled={settings.nutritionEnabled} />
+        }
+        userDisplayName={user.displayName}
+        theme={settings.theme}
+      />
+      <main className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-5 px-4 py-4 sm:px-6 lg:px-10 lg:py-8">
         <IosInstallBanner />
         {children}
       </main>
-      <BottomTabBar nutritionEnabled={settings.nutritionEnabled} />
     </div>
   );
 }

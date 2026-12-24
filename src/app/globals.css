@@ -1,55 +1,318 @@
 @import "tailwindcss";
 
+/*
+ * ForFit — Forma i Światło v2.1.0 Design Token System
+ * Strangler-fig bridge: canonical --ui-* tokens with verified WCAG 2.1 AA hex fallbacks,
+ * @supports (color: oklch(0 0 0)) progressive enhancement, and legacy alias preservation.
+ */
+
 :root,
 [data-theme="light"] {
-  --bg-canvas: #F7F6F2;
-  --bg-surface: #FFFFFF;
-  --bg-subtle: #EFECE5;
-  --text-primary: #24302C;
-  --text-muted: #5E6D67;
-  --accent-primary: #4A7C6F;
-  --accent-warm: #C2845A;
-  --border-subtle: #DFDCD3;
-  --status-danger: #B85C52;
+  /* Hex fallbacks for jsdom / legacy WebViews */
+  --ui-bg: #F3EDE2;
+  --ui-surface: #FAF6EE;
+  --ui-surface-muted: #E7DDCB;
+  --ui-border: #73695B;
+  --ui-hairline: rgb(26 32 44 / 0.14);
+  --ui-text: #1A202C;
+  --ui-text-muted: #475061;
+  --ui-primary: #1E3A63;
+  --ui-primary-hover: #142A4A;
+  --ui-primary-fg: #FAF6EE;
+  --ui-primary-tint: #DCE5F2;
+  --ui-accent-warm: #A54B1F;
+  --ui-accent-warm-bg: #F5E2D5;
+  --ui-brass: #8F6C28;
+  --ui-brass-soft: rgb(143 108 40 / 0.34);
+  --ui-monolith: #1A3359;
+  --ui-monolith-deep: #112440;
+  --ui-monolith-fg: #F7F2E8;
+  --ui-monolith-muted: #C2D2E8;
+  --ui-monolith-line: rgb(247 242 232 / 0.16);
+  --ui-monolith-brass: #D4AE5F;
+  --ui-monolith-accent: #E89B54;
+  --ui-monolith-active-bg: rgb(232 155 84 / 0.18);
+  --ui-monolith-active-border: rgb(212 174 95 / 0.55);
+  --ui-water: #1E3A63;
+  --ui-water-top: #3E6699;
+  --ui-basalt: #101622;
+  --ui-success: #1F6169;
+  --ui-success-bg: #DCECEB;
+  --ui-success-border: #7BA8AC;
+  --ui-warning: #8B4507;
+  --ui-warning-bg: #FCECD4;
+  --ui-danger: #9B1C1C;
+  --ui-danger-bg: #FBE5E5;
+  --ui-focus-ring: #A54B1F;
+  --ui-hero-scrim-a: rgb(243 237 226 / 0.94);
+  --ui-hero-scrim-b: rgb(243 237 226 / 0.78);
+  --ui-hero-scrim-c: rgb(243 237 226 / 0.08);
+  --ui-hero-fg: #1A202C;
+  --ui-hero-muted: #3A4354;
+  --ui-grain-opacity: 0.028;
+
+  /* Data-viz colorblind-safe series */
+  --ui-viz-1: #1E3A63;
+  --ui-viz-2: #A54B1F;
+  --ui-viz-3: #8B4507;
+  --ui-viz-4: #1F6169;
+  --ui-viz-5: #6E5420;
+  --ui-viz-6: #475061;
+
+  /* Architectural spacing, radii, Heliostat shadows & motion */
+  --ui-radius-sm: 0.25rem;
+  --ui-radius-md: 0.5rem;
+  --ui-radius-lg: 0.875rem;
+  --ui-radius-arch: 9999px 9999px 0.25rem 0.25rem;
+  --ui-radius-pill: 9999px;
+  --ui-sun-deg: 118;
+  --ui-shadow-x: -6px;
+  --ui-shadow-y: 12px;
+  --ui-shadow-sm: var(--ui-shadow-x) var(--ui-shadow-y) 24px -10px rgb(26 32 44 / 0.12);
+  --ui-shadow-lg: calc(var(--ui-shadow-x) * 1.8) calc(var(--ui-shadow-y) * 1.8) 44px -16px rgb(26 32 44 / 0.22);
+  --ui-duration-fast: 160ms;
+  --ui-duration-base: 320ms;
+  --ui-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Plan.md & strangler-fig legacy aliases */
+  --ui-ink: var(--ui-text);
+  --ui-ink-muted: var(--ui-text-muted);
+  --ui-accent: var(--ui-primary);
+  --bg-canvas: var(--ui-bg);
+  --bg-surface: var(--ui-surface);
+  --bg-subtle: var(--ui-surface-muted);
+  --text-primary: var(--ui-text);
+  --text-muted: var(--ui-text-muted);
+  --accent-primary: var(--ui-primary);
+  --accent-warm: var(--ui-accent-warm);
+  --border-subtle: var(--ui-border);
+  --status-danger: var(--ui-danger);
 }
 
 [data-theme="dark"] {
-  --bg-canvas: #161C1A;
-  --bg-surface: #1F2724;
-  --bg-subtle: #27312D;
-  --text-primary: #EDF2EF;
-  --text-muted: #A2B1AA;
-  --accent-primary: #7BAE9F;
-  --accent-warm: #D79A71;
-  --border-subtle: #323E39;
-  --status-danger: #E07A6F;
+  --ui-bg: #0E131F;
+  --ui-surface: #161E2E;
+  --ui-surface-muted: #1F2A3F;
+  --ui-border: #67748E;
+  --ui-hairline: rgb(243 239 231 / 0.14);
+  --ui-text: #F3EFE7;
+  --ui-text-muted: #B5C0D4;
+  --ui-primary: #84B4F5;
+  --ui-primary-hover: #A4C8F8;
+  --ui-primary-fg: #0C1320;
+  --ui-primary-tint: #1C2E4A;
+  --ui-accent-warm: #E89B54;
+  --ui-accent-warm-bg: #342316;
+  --ui-brass: #D4AE5F;
+  --ui-brass-soft: rgb(212 174 95 / 0.35);
+  --ui-monolith: #0B101B;
+  --ui-monolith-deep: #070A12;
+  --ui-monolith-fg: #F3EFE7;
+  --ui-monolith-muted: #B5C0D4;
+  --ui-monolith-line: rgb(243 239 231 / 0.14);
+  --ui-monolith-brass: #D4AE5F;
+  --ui-monolith-accent: #E89B54;
+  --ui-monolith-active-bg: rgb(232 155 84 / 0.18);
+  --ui-monolith-active-border: rgb(212 174 95 / 0.55);
+  --ui-water: #2B548C;
+  --ui-water-top: #74A7E8;
+  --ui-basalt: #080C15;
+  --ui-success: #8DD0D3;
+  --ui-success-bg: #142B30;
+  --ui-success-border: #3B6F75;
+  --ui-warning: #F8C962;
+  --ui-warning-bg: #2D220B;
+  --ui-danger: #FAA0A0;
+  --ui-danger-bg: #361518;
+  --ui-focus-ring: #E89B54;
+  --ui-hero-scrim-a: rgb(14 19 31 / 0.94);
+  --ui-hero-scrim-b: rgb(14 19 31 / 0.78);
+  --ui-hero-scrim-c: rgb(14 19 31 / 0.24);
+  --ui-hero-fg: #F3EFE7;
+  --ui-hero-muted: #C9D3E6;
+  --ui-grain-opacity: 0.036;
+  --ui-shadow-sm: var(--ui-shadow-x) var(--ui-shadow-y) 28px -10px rgb(0 0 0 / 0.42);
+  --ui-shadow-lg: calc(var(--ui-shadow-x) * 1.8) calc(var(--ui-shadow-y) * 1.8) 52px -14px rgb(0 0 0 / 0.65);
+
+  --ui-viz-1: #84B4F5;
+  --ui-viz-2: #E89B54;
+  --ui-viz-3: #F8C962;
+  --ui-viz-4: #8DD0D3;
+  --ui-viz-5: #D4AE5F;
+  --ui-viz-6: #B5C0D4;
+}
+
+@supports (color: oklch(0 0 0)) {
+  :root,
+  [data-theme="light"] {
+    --ui-bg: oklch(94.8% 0.016 83);
+    --ui-surface: oklch(97.4% 0.011 85);
+    --ui-surface-muted: oklch(90.1% 0.026 82);
+    --ui-border: oklch(52.6% 0.025 76);
+    --ui-text: oklch(24.3% 0.025 264);
+    --ui-text-muted: oklch(43.0% 0.031 263);
+    --ui-primary: oklch(34.9% 0.080 258);
+    --ui-primary-hover: oklch(28.5% 0.065 258);
+    --ui-primary-fg: oklch(97.4% 0.011 85);
+    --ui-primary-tint: oklch(91.9% 0.020 257);
+    --ui-accent-warm: oklch(52.1% 0.131 44);
+    --ui-accent-warm-bg: oklch(92.5% 0.027 57);
+    --ui-brass: oklch(55.3% 0.095 81);
+    --ui-success: oklch(44.2% 0.064 202);
+    --ui-success-bg: oklch(92.4% 0.022 198);
+    --ui-success-border: oklch(68.2% 0.048 200);
+    --ui-warning: oklch(47.0% 0.115 53);
+    --ui-warning-bg: oklch(95.0% 0.036 78);
+    --ui-danger: oklch(44.8% 0.162 27);
+    --ui-danger-bg: oklch(94.0% 0.024 18);
+    --ui-focus-ring: oklch(52.1% 0.131 44);
+    --ui-viz-1: oklch(34.9% 0.080 258);
+    --ui-viz-2: oklch(52.1% 0.131 44);
+    --ui-viz-3: oklch(47.0% 0.115 53);
+    --ui-viz-4: oklch(44.2% 0.064 202);
+    --ui-viz-5: oklch(46.2% 0.077 82);
+    --ui-viz-6: oklch(43.0% 0.031 263);
+  }
+
+  [data-theme="dark"] {
+    --ui-bg: oklch(18.8% 0.026 267);
+    --ui-surface: oklch(23.5% 0.033 264);
+    --ui-surface-muted: oklch(28.5% 0.042 263);
+    --ui-border: oklch(55.8% 0.043 264);
+    --ui-text: oklch(95.3% 0.011 85);
+    --ui-text-muted: oklch(80.6% 0.031 263);
+    --ui-primary: oklch(76.1% 0.107 256);
+    --ui-primary-hover: oklch(82.4% 0.078 256);
+    --ui-primary-fg: oklch(18.7% 0.029 262);
+    --ui-primary-tint: oklch(30.0% 0.056 259);
+    --ui-accent-warm: oklch(75.3% 0.127 62);
+    --ui-accent-warm-bg: oklch(27.3% 0.034 58);
+    --ui-brass: oklch(76.9% 0.107 84);
+    --ui-success: oklch(81.5% 0.068 198);
+    --ui-success-bg: oklch(24.8% 0.032 204);
+    --ui-success-border: oklch(48.0% 0.052 200);
+    --ui-warning: oklch(85.8% 0.132 85);
+    --ui-warning-bg: oklch(25.9% 0.040 84);
+    --ui-danger: oklch(79.6% 0.108 20);
+    --ui-danger-bg: oklch(24.7% 0.053 16);
+    --ui-focus-ring: oklch(75.3% 0.127 62);
+    --ui-viz-1: oklch(76.1% 0.107 256);
+    --ui-viz-2: oklch(75.3% 0.127 62);
+    --ui-viz-3: oklch(85.8% 0.132 85);
+    --ui-viz-4: oklch(81.5% 0.068 198);
+    --ui-viz-5: oklch(76.9% 0.107 84);
+    --ui-viz-6: oklch(80.6% 0.031 263);
+  }
 }
 
 @theme inline {
-  --color-canvas: var(--bg-canvas);
-  --color-surface: var(--bg-surface);
-  --color-subtle: var(--bg-subtle);
-  --color-ink: var(--text-primary);
-  --color-muted: var(--text-muted);
-  --color-sage: var(--accent-primary);
-  --color-clay: var(--accent-warm);
-  --color-border-subtle: var(--border-subtle);
-  --color-danger: var(--status-danger);
+  /* Forma i Światło v2 semantic tokens */
+  --color-canvas: var(--ui-bg);
+  --color-surface: var(--ui-surface);
+  --color-surface-elevated: var(--ui-surface);
+  --color-surface-tinted: var(--ui-surface-muted);
+  --color-subtle: var(--ui-surface-muted);
+  --color-ink: var(--ui-text);
+  --color-muted: var(--ui-text-muted);
+  --color-primary: var(--ui-primary);
+  --color-primary-hover: var(--ui-primary-hover);
+  --color-primary-fg: var(--ui-primary-fg);
+  --color-accent-soft: var(--ui-primary-tint);
+  --color-terracotta: var(--ui-accent-warm);
+  --color-warm-soft: var(--ui-accent-warm-bg);
+  --color-brass: var(--ui-brass);
+  --color-brass-soft: var(--ui-brass-soft);
+  --color-hairline: var(--ui-hairline);
+  --color-border-subtle: var(--ui-border);
+  --color-focus-ring: var(--ui-focus-ring);
+  --color-status-ok: var(--ui-success);
+  --color-status-ok-bg: var(--ui-success-bg);
+  --color-status-ok-border: var(--ui-success-border);
+  --color-status-warn: var(--ui-warning);
+  --color-status-warn-bg: var(--ui-warning-bg);
+  --color-danger: var(--ui-danger);
+  --color-danger-bg: var(--ui-danger-bg);
+
+  /* Monolith Left Rail tokens */
+  --color-monolith: var(--ui-monolith);
+  --color-monolith-deep: var(--ui-monolith-deep);
+  --color-monolith-fg: var(--ui-monolith-fg);
+  --color-monolith-muted: var(--ui-monolith-muted);
+  --color-monolith-line: var(--ui-monolith-line);
+  --color-monolith-brass: var(--ui-monolith-brass);
+  --color-monolith-accent: var(--ui-monolith-accent);
+  --color-water: var(--ui-water);
+  --color-water-top: var(--ui-water-top);
+  --color-basalt: var(--ui-basalt);
+
+  /* Data-viz series */
+  --color-viz-1: var(--ui-viz-1);
+  --color-viz-2: var(--ui-viz-2);
+  --color-viz-3: var(--ui-viz-3);
+  --color-viz-4: var(--ui-viz-4);
+  --color-viz-5: var(--ui-viz-5);
+  --color-viz-6: var(--ui-viz-6);
+
+  /* Strangler-fig legacy Tailwind utilities */
+  --color-sage: var(--ui-primary);
+  --color-clay: var(--ui-accent-warm);
+
+  /* Self-hosted Polish (latin-ext) font stacks */
+  --font-display: var(--font-display), "Bricolage Grotesque", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-sans), "Plus Jakarta Sans", "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-mono), "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 html,
 body {
-  background-color: var(--bg-canvas);
-  color: var(--text-primary);
+  background-color: var(--ui-bg);
+  color: var(--ui-text);
   min-height: 100dvh;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--font-sans);
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
 
+body {
+  position: relative;
+}
+
+/* Lightweight troweled lime-plaster grain overlay */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--ui-grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+body > * {
+  position: relative;
+  z-index: 1;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.arch-frame {
+  border-radius: var(--ui-radius-arch);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -3,6 +3,16 @@
 import { useState, type FormEvent } from "react";
 import { Award, Scale, Trash2, TrendingUp } from "lucide-react";
 import {
+  ActionButton,
+  EditorialHeader,
+  EditorialInput,
+  EditorialSelect,
+  EditorialSurface,
+  SectionHeading,
+  StatusBanner,
+} from "@/components/ui/editorial-primitives";
+import { FOCUS_RING_CLASS } from "@/components/ui/theme-constants";
+import {
   BODY_METRIC_LABELS_PL,
   BodyMetricInputSchema,
   type BodyMetricField,
@@ -242,7 +252,7 @@ export function ProgressClient({
         setMetricError(
           !body.ok && body.message
             ? body.message
-            : "Nie udało się zapisać pomiaru."
+            : "Nie udało się zapisać pomiaru. Wpisane wartości pozostały w formularzu."
         );
         return;
       }
@@ -256,7 +266,9 @@ export function ProgressClient({
       setThighInput("");
       setMetricSuccess("Zapisano nowy pomiar ciała.");
     } catch {
-      setMetricError("Brak połączenia z serwerem. Spróbuj ponownie.");
+      setMetricError(
+        "Brak połączenia z serwerem. Wpisane wartości pozostały w formularzu."
+      );
     } finally {
       setIsSavingMetric(false);
     }
@@ -283,6 +295,7 @@ export function ProgressClient({
         return;
       }
       await refreshBodyMetrics();
+      setMetricSuccess("Usunięto wybrany pomiar.");
     } catch {
       setMetricError("Brak połączenia z serwerem. Spróbuj ponownie.");
     } finally {
@@ -298,89 +311,93 @@ export function ProgressClient({
 
   return (
     <div className="flex flex-col gap-6 pb-8">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">
-          Postępy i pomiary
-        </h1>
-        <p className="text-sm text-muted">
-          Spokojny podgląd rekordów osobistych, szacowanego 1RM oraz 7-dniowego
-          trendu ciała.
-        </p>
-      </header>
+      <EditorialHeader
+        eyebrow="Horyzont Postępów"
+        title="Postępy i pomiary"
+        lead="Spokojny podgląd rekordów osobistych, szacowanego 1RM oraz 7-dniowego trendu ciała — bez codziennego szumu."
+      />
 
       {/* SECTION 1: Exercise Progression & PRs */}
-      <section
-        aria-labelledby="progress-exercises-heading"
-        className="rounded-3xl border border-border-subtle bg-surface p-5 shadow-sm"
+      <EditorialSurface
+        variant="slab"
+        padding="lg"
+        className="flex flex-col gap-5"
       >
-        <div className="flex items-center gap-2">
-          <TrendingUp className="h-5 w-5 text-sage" aria-hidden="true" />
-          <h2
-            id="progress-exercises-heading"
-            className="text-base font-semibold text-ink"
-          >
-            Progres w ćwiczeniach
-          </h2>
-        </div>
+        <section
+          aria-labelledby="progress-exercises-heading"
+          className="flex flex-col gap-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <TrendingUp className="h-5 w-5 text-primary" aria-hidden="true" />
+              <div>
+                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-terracotta">
+                  Elewacja siły · model Epleya
+                </p>
+                <h2
+                  id="progress-exercises-heading"
+                  className="font-display text-xl font-bold tracking-[-0.02em] text-ink"
+                >
+                  Progres w ćwiczeniach
+                </h2>
+              </div>
+            </div>
+          </div>
 
-        <div className="mt-4 flex flex-col gap-3">
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="exercise-select"
-              className="text-sm font-medium text-ink"
-            >
-              Wybierz ćwiczenie
-            </label>
-            <select
-              id="exercise-select"
-              value={progress.selectedExercise?.id ?? ""}
-              onChange={(e) => void handleExerciseChange(e.target.value)}
-              disabled={isLoadingExercise || progress.exercises.length === 0}
-              className="min-h-11 w-full rounded-2xl border border-border-subtle bg-canvas px-3.5 py-2.5 text-base text-ink focus:border-sage focus:outline-none"
-            >
-              {progress.exercises.map((ex) => (
-                <option key={ex.id} value={ex.id}>
-                  {ex.sessionCount > 0
-                    ? `${ex.namePl} (${ex.sessionCount} ses.)`
-                    : ex.namePl}
-                </option>
-              ))}
-            </select>
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-end">
+            <div className="flex flex-col gap-1.5 lg:col-span-6">
+              <label
+                htmlFor="exercise-select"
+                className="text-sm font-medium text-ink"
+              >
+                Wybierz ćwiczenie
+              </label>
+              <EditorialSelect
+                id="exercise-select"
+                value={progress.selectedExercise?.id ?? ""}
+                onChange={(e) => void handleExerciseChange(e.target.value)}
+                disabled={isLoadingExercise || progress.exercises.length === 0}
+              >
+                {progress.exercises.map((ex) => (
+                  <option key={ex.id} value={ex.id}>
+                    {ex.sessionCount > 0
+                      ? `${ex.namePl} (${ex.sessionCount} ses.)`
+                      : ex.namePl}
+                  </option>
+                ))}
+              </EditorialSelect>
+            </div>
+
+            {availableMetricTabs.length > 1 ? (
+              <div
+                role="group"
+                aria-label="Metryka wykresu ćwiczenia"
+                className="flex flex-wrap gap-2 lg:col-span-6 lg:justify-end"
+              >
+                {availableMetricTabs.map((tab) => {
+                  const active = tab.key === activeMetricOption.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setExerciseMetricKey(tab.key)}
+                      className={`min-h-11 cursor-pointer rounded-[var(--ui-radius-sm)] border px-3.5 text-sm font-semibold transition-colors ${FOCUS_RING_CLASS} ${
+                        active
+                          ? "border-primary bg-primary text-primary-fg"
+                          : "border-border-subtle bg-canvas text-ink hover:border-primary hover:bg-accent-soft"
+                      }`}
+                    >
+                      {tab.labelPl}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
           </div>
 
           {exerciseError ? (
-            <div
-              role="alert"
-              className="rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
-            >
-              {exerciseError}
-            </div>
-          ) : null}
-
-          {availableMetricTabs.length > 1 ? (
-            <div
-              role="group"
-              aria-label="Metryka wykresu ćwiczenia"
-              className="flex flex-wrap gap-2"
-            >
-              {availableMetricTabs.map((tab) => {
-                const active = tab.key === activeMetricOption.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => setExerciseMetricKey(tab.key)}
-                    className={`min-h-11 rounded-2xl border px-3.5 text-sm font-medium transition-colors ${
-                      active
-                        ? "border-sage bg-sage text-white"
-                        : "border-border-subtle bg-canvas text-ink hover:bg-subtle"
-                    }`}
-                  >
-                    {tab.labelPl}
-                  </button>
-                );
-              })}
-            </div>
+            <StatusBanner tone="danger">{exerciseError}</StatusBanner>
           ) : null}
 
           <TrendSvgChart
@@ -388,45 +405,53 @@ export function ProgressClient({
             unit={activeMetricOption.unit}
             ariaLabel={exerciseChartAriaLabel}
             primarySeriesLabelPl={activeMetricOption.labelPl}
-            emptyMessagePl="Brak ukończonych sesji dla tego ćwiczenia. Zapisz pierwszy trening, aby zobaczyć wykres."
+            emptyMessagePl="Komnata czeka na pierwszy ślad — zapisz pierwszy trening z tym ćwiczeniem, aby zobaczyć krzywą postępu."
           />
 
-          {/* PR Summary Grid */}
-          <div className="mt-1">
-            <div className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted">
-              <Award className="h-4 w-4 text-clay" aria-hidden="true" />
+          {/* PR Summary Strip */}
+          <div className="pt-1">
+            <div className="mb-2.5 flex items-center gap-1.5 font-mono text-xs font-medium uppercase tracking-[0.1em] text-muted">
+              <Award className="h-4 w-4 text-brass" aria-hidden="true" />
               <span>Rekordy osobiste (PR)</span>
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {selectedSetType === "STRENGTH" ? (
                 <>
-                  <div className="rounded-2xl border border-border-subtle bg-canvas p-3">
-                    <p className="text-xs text-muted">Szac. 1RM (Epley)</p>
-                    <p className="mt-1 text-lg font-semibold text-ink tabular-nums">
+                  <div className="rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                      Szac. 1RM (Epley)
+                    </p>
+                    <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
                       {progress.prs.bestE1Rm != null
                         ? `${progress.prs.bestE1Rm} kg`
                         : "—"}
                     </p>
                   </div>
-                  <div className="rounded-2xl border border-border-subtle bg-canvas p-3">
-                    <p className="text-xs text-muted">Maks. ciężar</p>
-                    <p className="mt-1 text-lg font-semibold text-ink tabular-nums">
+                  <div className="rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                      Maks. ciężar
+                    </p>
+                    <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
                       {progress.prs.maxWeightKg != null
                         ? `${progress.prs.maxWeightKg} kg`
                         : "—"}
                     </p>
                   </div>
-                  <div className="rounded-2xl border border-border-subtle bg-canvas p-3">
-                    <p className="text-xs text-muted">Najlepsza objętość</p>
-                    <p className="mt-1 text-lg font-semibold text-ink tabular-nums">
+                  <div className="rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                      Najlepsza objętość
+                    </p>
+                    <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
                       {progress.prs.bestVolumeKg != null
                         ? `${progress.prs.bestVolumeKg} kg`
                         : "—"}
                     </p>
                   </div>
-                  <div className="rounded-2xl border border-border-subtle bg-canvas p-3">
-                    <p className="text-xs text-muted">Maks. powtórzeń</p>
-                    <p className="mt-1 text-lg font-semibold text-ink tabular-nums">
+                  <div className="rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                      Maks. powtórzeń
+                    </p>
+                    <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
                       {progress.prs.maxReps != null
                         ? `${progress.prs.maxReps} powt.`
                         : "—"}
@@ -435,17 +460,21 @@ export function ProgressClient({
                 </>
               ) : selectedSetType === "BODYWEIGHT" ? (
                 <>
-                  <div className="rounded-2xl border border-border-subtle bg-canvas p-3">
-                    <p className="text-xs text-muted">Maks. powtórzeń</p>
-                    <p className="mt-1 text-lg font-semibold text-ink tabular-nums">
+                  <div className="col-span-1 sm:col-span-2 rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                      Maks. powtórzeń
+                    </p>
+                    <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
                       {progress.prs.maxReps != null
                         ? `${progress.prs.maxReps} powt.`
                         : "—"}
                     </p>
                   </div>
-                  <div className="rounded-2xl border border-border-subtle bg-canvas p-3">
-                    <p className="text-xs text-muted">Maks. ciężar dod.</p>
-                    <p className="mt-1 text-lg font-semibold text-ink tabular-nums">
+                  <div className="col-span-1 sm:col-span-2 rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                      Maks. ciężar dod.
+                    </p>
+                    <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
                       {progress.prs.maxWeightKg != null
                         ? `${progress.prs.maxWeightKg} kg`
                         : "—"}
@@ -453,9 +482,11 @@ export function ProgressClient({
                   </div>
                 </>
               ) : selectedSetType === "TIMED" ? (
-                <div className="col-span-2 rounded-2xl border border-border-subtle bg-canvas p-3">
-                  <p className="text-xs text-muted">Najdłuższa seria</p>
-                  <p className="mt-1 text-lg font-semibold text-ink tabular-nums">
+                <div className="col-span-2 sm:col-span-4 rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                    Najdłuższa seria
+                  </p>
+                  <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
                     {progress.prs.bestDurationSec != null
                       ? formatDurationPl(progress.prs.bestDurationSec)
                       : "—"}
@@ -463,17 +494,21 @@ export function ProgressClient({
                 </div>
               ) : (
                 <>
-                  <div className="rounded-2xl border border-border-subtle bg-canvas p-3">
-                    <p className="text-xs text-muted">Najlepszy dystans</p>
-                    <p className="mt-1 text-lg font-semibold text-ink tabular-nums">
+                  <div className="col-span-1 sm:col-span-2 rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                      Najlepszy dystans
+                    </p>
+                    <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
                       {progress.prs.bestDistanceMeters != null
                         ? `${progress.prs.bestDistanceMeters} m`
                         : "—"}
                     </p>
                   </div>
-                  <div className="rounded-2xl border border-border-subtle bg-canvas p-3">
-                    <p className="text-xs text-muted">Najdłuższy czas</p>
-                    <p className="mt-1 text-lg font-semibold text-ink tabular-nums">
+                  <div className="col-span-1 sm:col-span-2 rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                      Najdłuższy czas
+                    </p>
+                    <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
                       {progress.prs.bestDurationSec != null
                         ? formatDurationPl(progress.prs.bestDurationSec)
                         : "—"}
@@ -485,22 +520,26 @@ export function ProgressClient({
           </div>
 
           {progress.selectedSeries.length > 0 ? (
-            <div className="mt-2 overflow-x-auto rounded-2xl border border-border-subtle">
+            <div className="overflow-x-auto rounded-[var(--ui-radius-sm)] border border-hairline">
               <table className="w-full text-left text-xs tabular-nums">
-                <thead className="bg-subtle text-muted">
+                <thead className="border-b border-hairline bg-subtle font-mono uppercase tracking-[0.08em] text-muted">
                   <tr>
-                    <th className="px-3 py-2 font-medium">Data</th>
-                    <th className="px-3 py-2 font-medium">Serie</th>
-                    <th className="px-3 py-2 font-medium">Wynik</th>
-                    <th className="px-3 py-2 font-medium">Szczegóły</th>
+                    <th className="px-3.5 py-2.5 font-medium">Data</th>
+                    <th className="px-3.5 py-2.5 font-medium">Serie</th>
+                    <th className="px-3.5 py-2.5 font-medium">Wynik</th>
+                    <th className="px-3.5 py-2.5 font-medium">Szczegóły</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border-subtle bg-canvas">
+                <tbody className="divide-y divide-hairline bg-canvas">
                   {[...progress.selectedSeries].reverse().map((row) => (
                     <tr key={row.sessionId}>
-                      <td className="px-3 py-2 text-ink">{row.localDate}</td>
-                      <td className="px-3 py-2 text-muted">{row.setCount}</td>
-                      <td className="px-3 py-2 font-medium text-ink">
+                      <td className="px-3.5 py-2.5 font-mono text-ink">
+                        {row.localDate}
+                      </td>
+                      <td className="px-3.5 py-2.5 text-muted">
+                        {row.setCount}
+                      </td>
+                      <td className="px-3.5 py-2.5 font-mono font-semibold text-ink">
                         {selectedSetType === "STRENGTH"
                           ? row.bestE1Rm != null
                             ? `e1RM ${row.bestE1Rm} kg`
@@ -511,7 +550,7 @@ export function ProgressClient({
                               ? formatDurationPl(row.totalDurationSec)
                               : `${row.totalReps} powt.`}
                       </td>
-                      <td className="px-3 py-2 text-muted">
+                      <td className="px-3.5 py-2.5 text-muted">
                         {selectedSetType === "STRENGTH"
                           ? `maks. ${row.maxWeightKg ?? 0} kg · obj. ${row.totalVolumeKg} kg`
                           : selectedSetType === "CARDIO"
@@ -524,287 +563,304 @@ export function ProgressClient({
               </table>
             </div>
           ) : null}
-        </div>
-      </section>
+        </section>
+      </EditorialSurface>
 
-      {/* SECTION 2: Body Metrics & 7-Day Smoothed Trend */}
-      <section
-        aria-labelledby="progress-body-heading"
-        className="rounded-3xl border border-border-subtle bg-surface p-5 shadow-sm"
-      >
-        <div className="flex items-center gap-2">
-          <Scale className="h-5 w-5 text-clay" aria-hidden="true" />
-          <h2
-            id="progress-body-heading"
-            className="text-base font-semibold text-ink"
-          >
-            Masa ciała i obwody
-          </h2>
-        </div>
-        <p className="mt-1 text-xs text-muted">
-          Średnia krocząca z 7 dni spokojnie wygładza codzienne wahania
-          nawodnienia.
-        </p>
-
-        <div
-          role="group"
-          aria-label="Wybierz pomiar ciała do wykresu"
-          className="mt-3 flex flex-wrap gap-2"
+      {/* SECTION 2: Body Metrics & 7-Day Smoothed Trend (Asymmetric 7/5 Desktop Split) */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+        <EditorialSurface
+          variant="slab"
+          padding="lg"
+          className="flex flex-col gap-4 lg:col-span-7"
         >
-          {BODY_FIELDS.map((field) => {
-            const active = field === selectedBodyField;
-            return (
-              <button
-                key={field}
-                type="button"
-                onClick={() => setSelectedBodyField(field)}
-                className={`min-h-11 rounded-2xl border px-3 text-sm font-medium transition-colors ${
-                  active
-                    ? "border-sage bg-sage text-white"
-                    : "border-border-subtle bg-canvas text-ink hover:bg-subtle"
-                }`}
-              >
-                {BODY_METRIC_LABELS_PL[field].labelPl}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="mt-3 grid grid-cols-2 gap-2.5">
-          <div className="rounded-2xl border border-border-subtle bg-canvas p-3">
-            <p className="text-xs text-muted">Ostatni pomiar</p>
-            <p className="mt-1 text-lg font-semibold text-ink tabular-nums">
-              {latestBodyPoint
-                ? `${latestBodyPoint.value} ${activeBodyMeta.unit}`
-                : "—"}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-border-subtle bg-canvas p-3">
-            <p className="text-xs text-muted">Trend 7-dniowy</p>
-            <p className="mt-1 text-lg font-semibold text-sage tabular-nums">
-              {latestBodyPoint
-                ? `${latestBodyPoint.trendValue} ${activeBodyMeta.unit}`
-                : "—"}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-3">
-          <TrendSvgChart
-            points={bodyChartPoints}
-            unit={activeBodyMeta.unit}
-            ariaLabel={bodyChartAriaLabel}
-            primarySeriesLabelPl="Trend 7-dniowy"
-            secondarySeriesLabelPl="Pomiar dnia"
-            emptyMessagePl={`Brak zapisanych pomiarów dla kategorii „${activeBodyMeta.labelPl}”. Dodaj pierwszy wpis poniżej.`}
-          />
-        </div>
-
-        {/* Add measurement form */}
-        <form
-          onSubmit={handleSaveBodyMetric}
-          noValidate
-          className="mt-5 flex flex-col gap-3 rounded-2xl border border-border-subtle bg-canvas p-4"
-        >
-          <h3 className="text-sm font-semibold text-ink">Dodaj nowy pomiar</h3>
-
-          {metricError ? (
-            <div
-              role="alert"
-              className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger"
-            >
-              {metricError}
-            </div>
-          ) : null}
-
-          {metricSuccess ? (
-            <div
-              role="status"
-              className="rounded-xl border border-sage/40 bg-sage/10 px-3 py-2 text-sm text-sage"
-            >
-              {metricSuccess}
-            </div>
-          ) : null}
-
-          <div className="flex flex-col gap-1">
-            <label
-              htmlFor="metric-date"
-              className="text-xs font-medium text-muted"
-            >
-              Data pomiaru
-            </label>
-            <input
-              id="metric-date"
-              type="date"
-              value={recordedDate}
-              onChange={(e) => setRecordedDate(e.target.value)}
-              className="min-h-11 w-full rounded-xl border border-border-subtle bg-surface px-3 py-2 text-base text-ink tabular-nums focus:border-sage focus:outline-none"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="flex flex-col gap-1">
-              <label
-                htmlFor="metric-weight"
-                className="text-xs font-medium text-muted"
-              >
-                Masa ciała (kg)
-              </label>
-              <input
-                id="metric-weight"
-                type="text"
-                inputMode="decimal"
-                placeholder="np. 74.5"
-                value={weightInput}
-                onChange={(e) => setWeightInput(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-border-subtle bg-surface px-3 py-2 text-base text-ink tabular-nums focus:border-sage focus:outline-none"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label
-                htmlFor="metric-waist"
-                className="text-xs font-medium text-muted"
-              >
-                Talia (cm)
-              </label>
-              <input
-                id="metric-waist"
-                type="text"
-                inputMode="decimal"
-                placeholder="np. 80.0"
-                value={waistInput}
-                onChange={(e) => setWaistInput(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-border-subtle bg-surface px-3 py-2 text-base text-ink tabular-nums focus:border-sage focus:outline-none"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label
-                htmlFor="metric-chest"
-                className="text-xs font-medium text-muted"
-              >
-                Klatka (cm)
-              </label>
-              <input
-                id="metric-chest"
-                type="text"
-                inputMode="decimal"
-                placeholder="np. 98.0"
-                value={chestInput}
-                onChange={(e) => setChestInput(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-border-subtle bg-surface px-3 py-2 text-base text-ink tabular-nums focus:border-sage focus:outline-none"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label
-                htmlFor="metric-hips"
-                className="text-xs font-medium text-muted"
-              >
-                Biodra (cm)
-              </label>
-              <input
-                id="metric-hips"
-                type="text"
-                inputMode="decimal"
-                placeholder="np. 96.0"
-                value={hipsInput}
-                onChange={(e) => setHipsInput(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-border-subtle bg-surface px-3 py-2 text-base text-ink tabular-nums focus:border-sage focus:outline-none"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label
-                htmlFor="metric-arm"
-                className="text-xs font-medium text-muted"
-              >
-                Ramię (cm)
-              </label>
-              <input
-                id="metric-arm"
-                type="text"
-                inputMode="decimal"
-                placeholder="np. 34.0"
-                value={armInput}
-                onChange={(e) => setArmInput(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-border-subtle bg-surface px-3 py-2 text-base text-ink tabular-nums focus:border-sage focus:outline-none"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label
-                htmlFor="metric-thigh"
-                className="text-xs font-medium text-muted"
-              >
-                Udo (cm)
-              </label>
-              <input
-                id="metric-thigh"
-                type="text"
-                inputMode="decimal"
-                placeholder="np. 56.0"
-                value={thighInput}
-                onChange={(e) => setThighInput(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-border-subtle bg-surface px-3 py-2 text-base text-ink tabular-nums focus:border-sage focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={isSavingMetric}
-            className="mt-1 inline-flex min-h-11 w-full items-center justify-center rounded-2xl bg-sage px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95 disabled:opacity-60"
+          <section
+            aria-labelledby="progress-body-heading"
+            className="flex flex-col gap-4"
           >
-            {isSavingMetric ? "Zapisywanie..." : "Zapisz pomiar"}
-          </button>
-        </form>
+            <div className="flex items-center gap-2.5">
+              <Scale className="h-5 w-5 text-terracotta" aria-hidden="true" />
+              <div>
+                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-terracotta">
+                  Spokojny trend ciała
+                </p>
+                <h2
+                  id="progress-body-heading"
+                  className="font-display text-xl font-bold tracking-[-0.02em] text-ink"
+                >
+                  Masa ciała i obwody
+                </h2>
+              </div>
+            </div>
+            <p className="text-sm leading-relaxed text-muted">
+              Średnia krocząca z 7 dni spokojnie wygładza codzienne wahania
+              nawodnienia.
+            </p>
 
-        {/* Recent measurements table */}
-        {metricsSummary.metrics.length > 0 ? (
-          <div className="mt-4 flex flex-col gap-2">
-            <h3 className="text-xs font-medium uppercase tracking-wide text-muted">
-              Historia pomiarów
-            </h3>
-            <ul className="flex flex-col gap-2">
-              {[...metricsSummary.metrics].reverse().map((m) => {
-                const parts: string[] = [];
-                if (m.weightKg != null) parts.push(`${m.weightKg} kg`);
-                if (m.waistCm != null) parts.push(`talia ${m.waistCm} cm`);
-                if (m.chestCm != null) parts.push(`klatka ${m.chestCm} cm`);
-                if (m.hipsCm != null) parts.push(`biodra ${m.hipsCm} cm`);
-                if (m.armCm != null) parts.push(`ramię ${m.armCm} cm`);
-                if (m.thighCm != null) parts.push(`udo ${m.thighCm} cm`);
+            <div
+              role="group"
+              aria-label="Wybierz pomiar ciała do wykresu"
+              className="flex flex-wrap gap-2"
+            >
+              {BODY_FIELDS.map((field) => {
+                const active = field === selectedBodyField;
                 return (
-                  <li
-                    key={m.id}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-border-subtle bg-canvas px-3.5 py-2.5"
+                  <button
+                    key={field}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSelectedBodyField(field)}
+                    className={`min-h-11 cursor-pointer rounded-[var(--ui-radius-sm)] border px-3.5 text-sm font-semibold transition-colors ${FOCUS_RING_CLASS} ${
+                      active
+                        ? "border-primary bg-primary text-primary-fg"
+                        : "border-border-subtle bg-canvas text-ink hover:border-primary hover:bg-accent-soft"
+                    }`}
                   >
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-muted tabular-nums">
-                        {m.recordedDate}
-                      </p>
-                      <p className="text-sm font-medium text-ink tabular-nums">
-                        {parts.join(" · ")}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteMetric(m.id)}
-                      disabled={deletingId === m.id}
-                      aria-label={`Usuń pomiar z dnia ${m.recordedDate}`}
-                      className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-surface text-muted transition-colors hover:border-danger/40 hover:text-danger disabled:opacity-50"
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </li>
+                    {BODY_METRIC_LABELS_PL[field].labelPl}
+                  </button>
                 );
               })}
-            </ul>
-          </div>
-        ) : null}
-      </section>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas p-3.5">
+                <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                  Ostatni pomiar
+                </p>
+                <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
+                  {latestBodyPoint
+                    ? `${latestBodyPoint.value} ${activeBodyMeta.unit}`
+                    : "—"}
+                </p>
+              </div>
+              <div className="rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
+                <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                  Trend 7-dniowy
+                </p>
+                <p className="mt-1 font-mono text-xl font-bold text-primary tabular-nums">
+                  {latestBodyPoint
+                    ? `${latestBodyPoint.trendValue} ${activeBodyMeta.unit}`
+                    : "—"}
+                </p>
+              </div>
+            </div>
+
+            <TrendSvgChart
+              points={bodyChartPoints}
+              unit={activeBodyMeta.unit}
+              ariaLabel={bodyChartAriaLabel}
+              primarySeriesLabelPl="Trend 7-dniowy"
+              secondarySeriesLabelPl="Pomiar dnia"
+              emptyMessagePl={`Brak zapisanych pomiarów dla kategorii „${activeBodyMeta.labelPl}”. Dodaj pierwszy wpis obok.`}
+            />
+
+            {/* Recent measurements list */}
+            {metricsSummary.metrics.length > 0 ? (
+              <div className="mt-2 flex flex-col gap-2.5 border-t border-hairline pt-4">
+                <h3 className="font-mono text-xs font-medium uppercase tracking-[0.1em] text-muted">
+                  Historia pomiarów
+                </h3>
+                <ul className="flex flex-col gap-2">
+                  {[...metricsSummary.metrics].reverse().map((m) => {
+                    const parts: string[] = [];
+                    if (m.weightKg != null) parts.push(`${m.weightKg} kg`);
+                    if (m.waistCm != null) parts.push(`talia ${m.waistCm} cm`);
+                    if (m.chestCm != null) parts.push(`klatka ${m.chestCm} cm`);
+                    if (m.hipsCm != null) parts.push(`biodra ${m.hipsCm} cm`);
+                    if (m.armCm != null) parts.push(`ramię ${m.armCm} cm`);
+                    if (m.thighCm != null) parts.push(`udo ${m.thighCm} cm`);
+                    return (
+                      <li
+                        key={m.id}
+                        className="flex items-center justify-between gap-3 rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas px-3.5 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-mono text-xs font-medium text-muted tabular-nums">
+                            {m.recordedDate}
+                          </p>
+                          <p className="text-sm font-medium text-ink tabular-nums">
+                            {parts.join(" · ")}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteMetric(m.id)}
+                          disabled={deletingId === m.id}
+                          aria-label={`Usuń pomiar z dnia ${m.recordedDate}`}
+                          className={`inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border border-border-subtle bg-surface text-muted transition-colors hover:border-danger hover:bg-danger-bg hover:text-danger disabled:opacity-50 ${FOCUS_RING_CLASS}`}
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
+          </section>
+        </EditorialSurface>
+
+        {/* Add measurement form */}
+        <EditorialSurface
+          variant="slab"
+          padding="lg"
+          className="lg:col-span-5"
+        >
+          <form
+            onSubmit={handleSaveBodyMetric}
+            noValidate
+            className="flex flex-col gap-4"
+          >
+            <SectionHeading
+              eyebrow="Nowy wpis"
+              title="Dodaj nowy pomiar"
+              as="h3"
+            />
+
+            {metricError ? (
+              <StatusBanner tone="danger">{metricError}</StatusBanner>
+            ) : null}
+
+            {metricSuccess ? (
+              <StatusBanner tone="success">{metricSuccess}</StatusBanner>
+            ) : null}
+
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="metric-date"
+                className="text-xs font-medium text-muted"
+              >
+                Data pomiaru
+              </label>
+              <EditorialInput
+                id="metric-date"
+                type="date"
+                value={recordedDate}
+                onChange={(e) => setRecordedDate(e.target.value)}
+                className="tabular-nums"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="metric-weight"
+                  className="text-xs font-medium text-muted"
+                >
+                  Masa ciała (kg)
+                </label>
+                <EditorialInput
+                  id="metric-weight"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="np. 74.5"
+                  value={weightInput}
+                  onChange={(e) => setWeightInput(e.target.value)}
+                  className="tabular-nums"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="metric-waist"
+                  className="text-xs font-medium text-muted"
+                >
+                  Talia (cm)
+                </label>
+                <EditorialInput
+                  id="metric-waist"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="np. 80.0"
+                  value={waistInput}
+                  onChange={(e) => setWaistInput(e.target.value)}
+                  className="tabular-nums"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="metric-chest"
+                  className="text-xs font-medium text-muted"
+                >
+                  Klatka (cm)
+                </label>
+                <EditorialInput
+                  id="metric-chest"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="np. 98.0"
+                  value={chestInput}
+                  onChange={(e) => setChestInput(e.target.value)}
+                  className="tabular-nums"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="metric-hips"
+                  className="text-xs font-medium text-muted"
+                >
+                  Biodra (cm)
+                </label>
+                <EditorialInput
+                  id="metric-hips"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="np. 96.0"
+                  value={hipsInput}
+                  onChange={(e) => setHipsInput(e.target.value)}
+                  className="tabular-nums"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="metric-arm"
+                  className="text-xs font-medium text-muted"
+                >
+                  Ramię (cm)
+                </label>
+                <EditorialInput
+                  id="metric-arm"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="np. 34.0"
+                  value={armInput}
+                  onChange={(e) => setArmInput(e.target.value)}
+                  className="tabular-nums"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="metric-thigh"
+                  className="text-xs font-medium text-muted"
+                >
+                  Udo (cm)
+                </label>
+                <EditorialInput
+                  id="metric-thigh"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="np. 56.0"
+                  value={thighInput}
+                  onChange={(e) => setThighInput(e.target.value)}
+                  className="tabular-nums"
+                />
+              </div>
+            </div>
+
+            <ActionButton
+              type="submit"
+              variant="primary"
+              disabled={isSavingMetric}
+              className="mt-1 w-full"
+            >
+              {isSavingMetric ? "Zapisywanie..." : "Zapisz pomiar"}
+            </ActionButton>
+          </form>
+        </EditorialSurface>
+      </div>
     </div>
   );
 }

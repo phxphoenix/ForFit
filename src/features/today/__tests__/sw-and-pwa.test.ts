@@ -12,8 +12,8 @@ describe("PWA Manifest, Security Headers & Service Worker Security (S10)", () =>
     expect(data.short_name).toBe("ForFit");
     expect(data.start_url).toBe("/");
     expect(data.display).toBe("standalone");
-    expect(data.background_color).toBe("#F7F6F2");
-    expect(data.theme_color).toBe("#4A7C6F");
+    expect(data.background_color).toBe("#F3EDE2");
+    expect(data.theme_color).toBe("#1E3A63");
     expect(data.lang).toBe("pl");
 
     const sizes = (data.icons ?? []).map((i) => i.sizes);

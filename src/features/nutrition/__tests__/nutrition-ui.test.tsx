@@ -99,6 +99,11 @@ describe("NutritionClient UI (/zywienie)", () => {
     const btn500 = screen.getByRole("button", { name: "+500 ml" });
     expect(btn250.className).toContain("min-h-11");
     expect(btn500.className).toContain("min-h-11");
+    // No redundant Plus icon next to "+250 ml" / "+500 ml" text
+    expect(btn250.querySelector("svg")).toBeNull();
+    expect(btn500.querySelector("svg")).toBeNull();
+    // Correct Polish pluralization for 1 entry
+    expect(screen.getAllByText("1 wpis")).toHaveLength(2);
 
     await user.click(btn250);
 
@@ -113,6 +118,7 @@ describe("NutritionClient UI (/zywienie)", () => {
     });
 
     expect(screen.getByText(/750 \/ 2000 ml/)).toBeTruthy();
+    expect(screen.getByText("2 wpisy")).toBeTruthy();
   });
 
   it("validates macro form inputs (>=16px) and submits quick macro log", async () => {
@@ -191,5 +197,119 @@ describe("NutritionClient UI (/zywienie)", () => {
 
     expect(screen.getByText(/66 \/ 120 g/)).toBeTruthy();
     expect(screen.getByText("Koktajl białkowy")).toBeTruthy();
+  });
+
+  it("renders Scarpa cistern & protein channel assets, supports Cofnij & per-entry Usuń via DELETE /api/nutrition, and disables Cofnij when empty (AC-12)", async () => {
+    const user = userEvent.setup();
+    const afterUndoWater: DailyNutritionSummaryDto = {
+      ...BASE_SUMMARY,
+      totals: {
+        ...BASE_SUMMARY.totals,
+        waterMl: 0,
+      },
+      hydrationEntries: [],
+    };
+    const afterDeleteNutrition: DailyNutritionSummaryDto = {
+      ...afterUndoWater,
+      totals: {
+        waterMl: 0,
+        kcal: 0,
+        proteinG: 0,
+        carbsG: 0,
+        fatG: 0,
+      },
+      nutritionEntries: [],
+    };
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ok: true, data: afterUndoWater }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ok: true, data: afterDeleteNutrition }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = render(
+      <NutritionClient initialSummary={BASE_SUMMARY} />
+    );
+
+    // Local Nano Banana 3 assets
+    const imgs = Array.from(container.querySelectorAll("img"));
+    expect(
+      imgs.some((img) =>
+        (img.getAttribute("src") ?? "").includes(
+          "/assets/generated/scarpa-cistern-basin.jpg"
+        )
+      )
+    ).toBe(true);
+    expect(
+      imgs.some((img) =>
+        (img.getAttribute("src") ?? "").includes(
+          "/assets/generated/protein-stone-channel.jpg"
+        )
+      )
+    ).toBe(true);
+
+    // Undo latest hydration entry
+    const undoWaterBtn = screen.getByRole("button", {
+      name: /Cofnij ostatni wpis wody/i,
+    });
+    expect(undoWaterBtn.className).toContain("min-h-11");
+    expect((undoWaterBtn as HTMLButtonElement).disabled).toBe(false);
+
+    await user.click(undoWaterBtn);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenNthCalledWith(
+        1,
+        "/api/nutrition",
+        expect.objectContaining({
+          method: "DELETE",
+          body: JSON.stringify({
+            kind: "hydration",
+            id: "h-1",
+            logDate: "2026-12-04",
+          }),
+        })
+      );
+    });
+
+    expect(screen.getByText(/0 \/ 2000 ml/)).toBeTruthy();
+    expect(screen.getByText("0 wpisów")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toMatch(/Cofnięto/i);
+    expect((undoWaterBtn as HTMLButtonElement).disabled).toBe(true);
+
+    // Delete specific nutrition entry via per-entry Usuń button
+    const deleteMacroBtn = screen.getByRole("button", {
+      name: /Usuń wpis żywieniowy Owsianka z jogurtem/i,
+    });
+    expect(deleteMacroBtn.className).toContain("min-h-11");
+
+    await user.click(deleteMacroBtn);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenNthCalledWith(
+        2,
+        "/api/nutrition",
+        expect.objectContaining({
+          method: "DELETE",
+          body: JSON.stringify({
+            kind: "nutrition",
+            id: "n-1",
+            logDate: "2026-12-04",
+          }),
+        })
+      );
+    });
+
+    expect(screen.getByText(/0 \/ 120 g/)).toBeTruthy();
+    const undoMacroBtn = screen.getByRole("button", {
+      name: /Cofnij ostatni wpis żywieniowy/i,
+    });
+    expect((undoMacroBtn as HTMLButtonElement).disabled).toBe(true);
   });
 });

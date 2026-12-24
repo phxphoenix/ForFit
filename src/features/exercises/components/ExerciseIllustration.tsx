@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-type ExerciseIllustrationProps = {
+export type ExerciseIllustrationProps = {
   svgPoseKey: string;
   titlePl: string;
   className?: string;
@@ -10,430 +10,812 @@ type PoseConfig = {
   render: () => ReactNode;
 };
 
+/**
+ * Shared Le Corbusier Modulor architectural elevation backdrop:
+ * hairline frame, golden-ratio vaulted arch (brass), plumb axis, and honed travertine datum.
+ */
+function ModulorElevationBackdrop() {
+  return (
+    <g aria-hidden="true">
+      {/* Hairline drafting border */}
+      <rect
+        x="4"
+        y="4"
+        width="172"
+        height="120"
+        fill="none"
+        stroke="var(--ui-hairline)"
+        strokeWidth="1"
+      />
+      {/* Corner brass registration ticks */}
+      <path
+        d="M4 14 V4 H14 M166 4 H176 V14 M4 114 V124 H14 M166 124 H176 V114"
+        fill="none"
+        stroke="var(--ui-brass)"
+        strokeWidth="1.25"
+        opacity="0.8"
+      />
+      {/* Vaulted Bofill/Modulor arch */}
+      <path
+        d="M42 114 V56 A48 48 0 0 1 138 56 V114"
+        fill="none"
+        stroke="var(--ui-brass)"
+        strokeWidth="1"
+        strokeDasharray="4 3"
+        opacity="0.72"
+      />
+      {/* Central plumb line */}
+      <line
+        x1="90"
+        y1="12"
+        x2="90"
+        y2="114"
+        stroke="var(--ui-border)"
+        strokeWidth="0.75"
+        strokeDasharray="2 4"
+        opacity="0.5"
+      />
+      {/* Travertine ground datum */}
+      <line
+        x1="18"
+        y1="114"
+        x2="162"
+        y2="114"
+        stroke="var(--ui-border)"
+        strokeWidth="1.25"
+      />
+    </g>
+  );
+}
+
 const POSE_MAP: Record<string, PoseConfig> = {
   "chest-press": {
     render: () => (
       <>
-        {/* Bench */}
-        <line x1="22" y1="68" x2="94" y2="68" className="stroke-border-subtle" strokeWidth="4" strokeLinecap="round" />
-        <line x1="34" y1="68" x2="34" y2="78" className="stroke-border-subtle" strokeWidth="3" strokeLinecap="round" />
-        <line x1="82" y1="68" x2="82" y2="78" className="stroke-border-subtle" strokeWidth="3" strokeLinecap="round" />
-        {/* Reclined figure */}
-        <circle cx="34" cy="54" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <line x1="40" y1="58" x2="72" y2="60" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-        <polyline points="72,60 88,60 92,76" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        {/* Ghost lower press */}
-        <polyline
-          points="48,58 48,46 58,46"
+        {/* Bench elevation */}
+        <g stroke="var(--ui-border)" strokeWidth="2" strokeLinecap="round" fill="none">
+          <line x1="42" y1="92" x2="128" y2="92" />
+          <line x1="56" y1="92" x2="56" y2="114" />
+          <line x1="114" y1="92" x2="114" y2="114" />
+        </g>
+        {/* Prussian-cobalt figure */}
+        <g
           fill="none"
-          className="stroke-clay/45 motion-safe:animate-pulse"
-          strokeWidth="2.5"
-          strokeDasharray="3 3"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="58" cy="78" r="6" fill="var(--ui-primary-tint)" />
+          <line x1="65" y1="82" x2="116" y2="84" />
+          <polyline points="116,84 130,84 134,114" />
+          <line x1="80" y1="82" x2="80" y2="40" />
+        </g>
+        {/* Terracotta weight & vertical motion vector */}
+        <line
+          x1="68"
+          y1="39"
+          x2="92"
+          y2="39"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="3.5"
           strokeLinecap="round"
         />
-        {/* Active extended press */}
-        <line x1="50" y1="58" x2="50" y2="30" className="stroke-sage" strokeWidth="3" strokeLinecap="round" />
-        <rect x="42" y="25" width="16" height="5" rx="2" className="fill-clay/80" />
+        <path
+          d="M104 66 V36 M99 42 L104 35 L109 42"
+          fill="none"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="motion-safe:animate-pulse"
+        />
       </>
     ),
   },
   "chest-fly": {
     render: () => (
       <>
-        <line x1="26" y1="70" x2="94" y2="70" className="stroke-border-subtle" strokeWidth="4" strokeLinecap="round" />
-        <circle cx="60" cy="55" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <line x1="60" y1="61" x2="60" y2="70" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-        {/* Open arms ghost */}
+        <line
+          x1="44"
+          y1="94"
+          x2="136"
+          y2="94"
+          stroke="var(--ui-border)"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+        {/* Open arms terracotta arc */}
         <path
-          d="M54,60 Q34,54 24,42 M66,60 Q86,54 96,42"
+          d="M82 82 Q52 74 38 56 M98 82 Q128 74 142 56"
           fill="none"
-          className="stroke-clay/50 motion-safe:animate-pulse"
-          strokeWidth="2.5"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.75"
           strokeDasharray="3 3"
           strokeLinecap="round"
+          className="motion-safe:animate-pulse"
         />
-        {/* Closed fly arc */}
-        <path
-          d="M54,60 Q46,38 56,28 M66,60 Q74,38 64,28"
+        {/* Prussian-cobalt figure */}
+        <g
           fill="none"
-          className="stroke-sage"
-          strokeWidth="3"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
           strokeLinecap="round"
-        />
-        <circle cx="56" cy="27" r="3" className="fill-clay" />
-        <circle cx="64" cy="27" r="3" className="fill-clay" />
+          strokeLinejoin="round"
+        >
+          <circle cx="90" cy="72" r="6" fill="var(--ui-primary-tint)" />
+          <line x1="90" y1="78" x2="90" y2="94" />
+          <path d="M84 82 Q70 54 84 38 M96 82 Q110 54 96 38" />
+        </g>
+        <circle cx="84" cy="37" r="3.2" fill="var(--ui-accent-warm)" />
+        <circle cx="96" cy="37" r="3.2" fill="var(--ui-accent-warm)" />
       </>
     ),
   },
   pushup: {
     render: () => (
       <>
-        <line x1="14" y1="78" x2="106" y2="78" className="stroke-border-subtle" strokeWidth="2" strokeLinecap="round" />
-        {/* Lowered ghost */}
+        {/* Lowered plane vector */}
         <line
-          x1="28"
-          y1="66"
-          x2="86"
-          y2="74"
-          className="stroke-clay/45 motion-safe:animate-pulse"
-          strokeWidth="2.5"
+          x1="50"
+          y1="94"
+          x2="132"
+          y2="108"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.75"
           strokeDasharray="3 3"
           strokeLinecap="round"
+          className="motion-safe:animate-pulse"
         />
-        {/* High plank pushup pose */}
-        <circle cx="30" cy="44" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <line x1="35" y1="49" x2="92" y2="74" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-        <line x1="38" y1="51" x2="36" y2="76" className="stroke-sage" strokeWidth="3" strokeLinecap="round" />
+        {/* Prussian-cobalt high plank */}
+        <g
+          fill="none"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="48" cy="64" r="6" fill="var(--ui-primary-tint)" />
+          <line x1="54" y1="70" x2="138" y2="110" />
+          <line x1="60" y1="73" x2="58" y2="114" />
+        </g>
+        {/* Vertical descent cue */}
+        <path
+          d="M36 66 V94 M31 88 L36 95 L41 88"
+          fill="none"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </>
     ),
   },
   "overhead-press": {
     render: () => (
       <>
-        <line x1="20" y1="82" x2="100" y2="82" className="stroke-border-subtle" strokeWidth="2" strokeLinecap="round" />
-        {/* Standing figure */}
-        <circle cx="60" cy="34" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <line x1="60" y1="40" x2="60" y2="62" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-        <polyline points="52,80 60,62 68,80" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        {/* Shoulder rack ghost */}
+        {/* Rack ghost */}
         <polyline
-          points="44,36 52,44 68,44 76,36"
+          points="66,54 78,64 102,64 114,54"
           fill="none"
-          className="stroke-clay/50 motion-safe:animate-pulse"
-          strokeWidth="2.5"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.75"
           strokeDasharray="3 3"
           strokeLinecap="round"
+          className="motion-safe:animate-pulse"
         />
-        {/* Overhead press arms */}
-        <polyline points="44,18 52,43" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" />
-        <polyline points="76,18 68,43" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" />
-        <line x1="36" y1="18" x2="84" y2="18" className="stroke-clay" strokeWidth="3" strokeLinecap="round" />
+        {/* Prussian-cobalt standing elevation */}
+        <g
+          fill="none"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="90" cy="52" r="6" fill="var(--ui-primary-tint)" />
+          <line x1="90" y1="58" x2="90" y2="88" />
+          <polyline points="78,114 90,88 102,114" />
+          <line x1="72" y1="62" x2="72" y2="30" />
+          <line x1="108" y1="62" x2="108" y2="30" />
+        </g>
+        {/* Terracotta bar & upward arrow */}
+        <line
+          x1="62"
+          y1="28"
+          x2="118"
+          y2="28"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+        />
+        <path
+          d="M132 62 V28 M127 34 L132 27 L137 34"
+          fill="none"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </>
     ),
   },
   row: {
     render: () => (
       <>
-        <line x1="18" y1="80" x2="102" y2="80" className="stroke-border-subtle" strokeWidth="2" strokeLinecap="round" />
-        {/* Hinge torso */}
-        <circle cx="42" cy="36" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <line x1="47" y1="41" x2="74" y2="54" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-        <polyline points="74,54 70,79" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" />
-        <polyline points="74,54 84,79" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" />
         {/* Extended arm ghost */}
         <line
-          x1="50"
-          y1="44"
-          x2="46"
-          y2="70"
-          className="stroke-clay/50 motion-safe:animate-pulse"
-          strokeWidth="2.5"
+          x1="78"
+          y1="62"
+          x2="74"
+          y2="98"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.75"
           strokeDasharray="3 3"
           strokeLinecap="round"
+          className="motion-safe:animate-pulse"
         />
-        {/* Pulled elbow */}
-        <polyline points="50,44 64,40 58,56" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        <rect x="52" y="55" width="12" height="5" rx="2" className="fill-clay" />
+        {/* Prussian-cobalt hinged row */}
+        <g
+          fill="none"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="64" cy="50" r="6" fill="var(--ui-primary-tint)" />
+          <line x1="70" y1="56" x2="112" y2="74" />
+          <line x1="112" y1="74" x2="104" y2="114" />
+          <line x1="112" y1="74" x2="124" y2="114" />
+          <polyline points="78,60 98,56 90,78" />
+        </g>
+        <rect
+          x="82"
+          y="78"
+          width="15"
+          height="6"
+          rx="2"
+          fill="var(--ui-accent-warm)"
+        />
+        <path
+          d="M52 86 L62 64 M56 68 L62 63 L66 70"
+          fill="none"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </>
     ),
   },
   "lat-pulldown": {
     render: () => (
       <>
-        {/* Top bar */}
-        <line x1="34" y1="18" x2="86" y2="18" className="stroke-clay" strokeWidth="3" strokeLinecap="round" />
-        <line x1="60" y1="10" x2="60" y2="18" className="stroke-border-subtle" strokeWidth="2" />
-        {/* Ghost extended arms */}
-        <polyline
-          points="38,18 52,44 68,44 82,18"
-          fill="none"
-          className="stroke-clay/45 motion-safe:animate-pulse"
-          strokeWidth="2.5"
-          strokeDasharray="3 3"
+        {/* Overhead cable */}
+        <line
+          x1="90"
+          y1="10"
+          x2="90"
+          y2="24"
+          stroke="var(--ui-border)"
+          strokeWidth="1.5"
+        />
+        <line
+          x1="56"
+          y1="24"
+          x2="124"
+          y2="24"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="3"
           strokeLinecap="round"
         />
-        {/* Seated figure */}
-        <circle cx="60" cy="40" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <line x1="60" y1="46" x2="60" y2="68" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-        <polyline points="60,68 78,68 78,82" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        {/* Pulled down arms */}
-        <polyline points="54,48 42,36 42,26" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        <polyline points="66,48 78,36 78,26" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        {/* Extended reach ghost */}
+        <polyline
+          points="62,24 78,56 102,56 118,24"
+          fill="none"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.75"
+          strokeDasharray="3 3"
+          strokeLinecap="round"
+          className="motion-safe:animate-pulse"
+        />
+        {/* Seated Prussian-cobalt figure */}
+        <g
+          fill="none"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="90" cy="52" r="6" fill="var(--ui-primary-tint)" />
+          <line x1="90" y1="58" x2="90" y2="90" />
+          <polyline points="90,90 116,90 116,114" />
+          <polyline points="82,62 66,48 66,34" />
+          <polyline points="98,62 114,48 114,34" />
+        </g>
+        <path
+          d="M138 34 V64 M133 58 L138 65 L143 58"
+          fill="none"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </>
     ),
   },
   squat: {
     render: () => (
       <>
-        <line x1="20" y1="82" x2="100" y2="82" className="stroke-border-subtle" strokeWidth="2" strokeLinecap="round" />
-        {/* Standing ghost */}
+        {/* Prussian-cobalt squat elevation */}
+        <g
+          fill="none"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="86" cy="42" r="6.5" fill="var(--ui-primary-tint)" />
+          <line x1="86" y1="49" x2="76" y2="78" />
+          <polyline points="76,78 106,84 94,114" />
+          <line x1="84" y1="56" x2="62" y2="56" />
+        </g>
+        {/* Terracotta bar & vertical depth vector */}
         <line
-          x1="60"
-          y1="26"
-          x2="60"
-          y2="80"
-          className="stroke-clay/40 motion-safe:animate-pulse"
-          strokeWidth="2.5"
-          strokeDasharray="3 3"
+          x1="66"
+          y1="52"
+          x2="104"
+          y2="52"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="3"
           strokeLinecap="round"
         />
-        {/* Deep calm squat */}
-        <circle cx="52" cy="34" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <line x1="54" y1="40" x2="68" y2="58" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-        <polyline points="68,58 48,64 54,80" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        {/* Forward arms */}
-        <line x1="56" y1="44" x2="38" y2="44" className="stroke-sage" strokeWidth="3" strokeLinecap="round" />
+        <path
+          d="M128 46 V86 M123 80 L128 87 L133 80"
+          fill="none"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="motion-safe:animate-pulse"
+        />
       </>
     ),
   },
   lunge: {
     render: () => (
       <>
-        <line x1="16" y1="82" x2="104" y2="82" className="stroke-border-subtle" strokeWidth="2" strokeLinecap="round" />
-        <circle cx="58" cy="28" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <line x1="58" y1="34" x2="58" y2="56" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-        {/* Front & back leg */}
-        <polyline points="58,56 40,62 40,80" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        <polyline points="58,56 76,70 88,76" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="40" cy="48" r="2.5" className="fill-clay motion-safe:animate-pulse" />
+        <g
+          fill="none"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="88" cy="36" r="6" fill="var(--ui-primary-tint)" />
+          <line x1="88" y1="42" x2="88" y2="74" />
+          <polyline points="88,74 62,82 62,114" />
+          <polyline points="88,74 114,94 130,104" />
+          <line x1="88" y1="52" x2="76" y2="72" />
+        </g>
+        <path
+          d="M128 48 V78 M123 72 L128 79 L133 72"
+          fill="none"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="motion-safe:animate-pulse"
+        />
+        <circle cx="62" cy="82" r="3" fill="var(--ui-accent-warm)" />
       </>
     ),
   },
   hinge: {
     render: () => (
       <>
-        <line x1="18" y1="82" x2="102" y2="82" className="stroke-border-subtle" strokeWidth="2" strokeLinecap="round" />
-        {/* Upright ghost */}
+        {/* Upright plumb reference */}
         <line
-          x1="64"
-          y1="26"
-          x2="64"
-          y2="80"
-          className="stroke-clay/40 motion-safe:animate-pulse"
-          strokeWidth="2.5"
+          x1="106"
+          y1="34"
+          x2="106"
+          y2="112"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.5"
           strokeDasharray="3 3"
-          strokeLinecap="round"
+          opacity="0.7"
         />
-        {/* Hip hinge */}
-        <circle cx="40" cy="40" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <line x1="46" y1="44" x2="72" y2="54" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-        <polyline points="72,54 68,80" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" />
-        {/* Arms holding dumbbells close to shins */}
-        <line x1="50" y1="46" x2="52" y2="70" className="stroke-sage" strokeWidth="3" strokeLinecap="round" />
-        <rect x="46" y="69" width="12" height="5" rx="2" className="fill-clay" />
+        {/* Prussian-cobalt hip hinge */}
+        <g
+          fill="none"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="60" cy="54" r="6" fill="var(--ui-primary-tint)" />
+          <line x1="66" y1="58" x2="108" y2="72" />
+          <line x1="108" y1="72" x2="102" y2="114" />
+          <line x1="76" y1="62" x2="78" y2="96" />
+        </g>
+        <rect
+          x="70"
+          y="96"
+          width="16"
+          height="6"
+          rx="2"
+          fill="var(--ui-accent-warm)"
+        />
+        <path
+          d="M116 68 H138 M132 63 L139 68 L132 73"
+          fill="none"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="motion-safe:animate-pulse"
+        />
       </>
     ),
   },
   "glute-bridge": {
     render: () => (
       <>
-        <line x1="14" y1="78" x2="106" y2="78" className="stroke-border-subtle" strokeWidth="2" strokeLinecap="round" />
-        {/* Flat mat ghost */}
+        {/* Flat starting datum */}
         <line
-          x1="34"
-          y1="74"
-          x2="68"
-          y2="74"
-          className="stroke-clay/45 motion-safe:animate-pulse"
-          strokeWidth="2.5"
+          x1="54"
+          y1="108"
+          x2="106"
+          y2="108"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.75"
           strokeDasharray="3 3"
           strokeLinecap="round"
+          className="motion-safe:animate-pulse"
         />
         {/* Elevated bridge */}
-        <circle cx="28" cy="70" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <polyline points="34,74 66,54 84,76" fill="none" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="66" cy="54" r="3" className="fill-clay" />
+        <g
+          fill="none"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="44" cy="102" r="6" fill="var(--ui-primary-tint)" />
+          <polyline points="50,108 100,76 128,112" />
+        </g>
+        <circle cx="100" cy="76" r="3.5" fill="var(--ui-accent-warm)" />
+        <path
+          d="M100 66 V46 M95 52 L100 45 L105 52"
+          fill="none"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </>
     ),
   },
   "arm-curl": {
     render: () => (
       <>
-        <line x1="26" y1="82" x2="94" y2="82" className="stroke-border-subtle" strokeWidth="2" strokeLinecap="round" />
-        <circle cx="56" cy="26" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <line x1="56" y1="32" x2="56" y2="58" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-        <polyline points="50,80 56,58 62,80" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        {/* Lowered arm ghost */}
-        <line
-          x1="56"
-          y1="38"
-          x2="70"
-          y2="58"
-          className="stroke-clay/45 motion-safe:animate-pulse"
-          strokeWidth="2.5"
+        <g
+          fill="none"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="84" cy="34" r="6" fill="var(--ui-primary-tint)" />
+          <line x1="84" y1="40" x2="84" y2="78" />
+          <polyline points="74,114 84,78 94,114" />
+          <polyline points="84,50 98,68 114,52" />
+        </g>
+        {/* Lowered arm arc */}
+        <path
+          d="M106 80 A22 22 0 0 0 116 56"
+          fill="none"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.75"
           strokeDasharray="3 3"
           strokeLinecap="round"
+          className="motion-safe:animate-pulse"
         />
-        {/* Curled arm */}
-        <polyline points="56,38 66,50 78,38" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="79" cy="36" r="3.5" className="fill-clay" />
+        <circle cx="116" cy="50" r="4" fill="var(--ui-accent-warm)" />
       </>
     ),
   },
   "triceps-pushdown": {
     render: () => (
       <>
-        <line x1="82" y1="16" x2="82" y2="52" className="stroke-border-subtle" strokeWidth="2" />
-        <circle cx="52" cy="26" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <line x1="52" y1="32" x2="52" y2="58" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-        <polyline points="46,80 52,58 58,80" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        {/* 90-deg ghost */}
-        <polyline
-          points="52,38 64,48 76,40"
+        <line
+          x1="124"
+          y1="14"
+          x2="124"
+          y2="66"
+          stroke="var(--ui-border)"
+          strokeWidth="1.5"
+        />
+        <g
           fill="none"
-          className="stroke-clay/45 motion-safe:animate-pulse"
-          strokeWidth="2.5"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="78" cy="34" r="6" fill="var(--ui-primary-tint)" />
+          <line x1="78" y1="40" x2="78" y2="78" />
+          <polyline points="68,114 78,78 88,114" />
+          <polyline points="78,50 96,66 104,92" />
+        </g>
+        <polyline
+          points="78,50 96,66 116,56"
+          fill="none"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.75"
           strokeDasharray="3 3"
           strokeLinecap="round"
+          className="motion-safe:animate-pulse"
         />
-        {/* Extended pushdown */}
-        <polyline points="52,38 64,48 70,66" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        <line x1="65" y1="66" x2="75" y2="66" className="stroke-clay" strokeWidth="3" strokeLinecap="round" />
+        <line
+          x1="96"
+          y1="92"
+          x2="112"
+          y2="92"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+        />
       </>
     ),
   },
   plank: {
     render: () => (
       <>
-        <line x1="14" y1="76" x2="106" y2="76" className="stroke-border-subtle" strokeWidth="2" strokeLinecap="round" />
-        <circle cx="28" cy="52" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <line x1="34" y1="56" x2="94" y2="72" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-        <polyline points="38,58 36,74 46,74" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="62" cy="54" r="2.5" className="fill-clay motion-safe:animate-pulse" />
+        <g
+          fill="none"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="46" cy="78" r="6" fill="var(--ui-primary-tint)" />
+          <line x1="52" y1="84" x2="140" y2="108" />
+          <polyline points="58,86 56,112 72,112" />
+        </g>
+        {/* Core alignment horizontal vector */}
+        <path
+          d="M72 72 H118 M112 67 L119 72 L112 77"
+          fill="none"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="motion-safe:animate-pulse"
+        />
       </>
     ),
   },
   "dead-bug": {
     render: () => (
       <>
-        <line x1="16" y1="76" x2="104" y2="76" className="stroke-border-subtle" strokeWidth="2" strokeLinecap="round" />
-        <circle cx="28" cy="68" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <line x1="34" y1="72" x2="74" y2="72" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-        {/* Raised arm and opposite bent knee */}
-        <line x1="42" y1="70" x2="42" y2="44" className="stroke-sage" strokeWidth="3" strokeLinecap="round" />
-        <polyline points="74,72 74,50 92,50" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        <g
+          fill="none"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="44" cy="100" r="6" fill="var(--ui-primary-tint)" />
+          <line x1="50" y1="106" x2="112" y2="106" />
+          <line x1="64" y1="104" x2="64" y2="64" />
+          <polyline points="112,106 112,74 138,74" />
+        </g>
         <line
-          x1="42"
-          y1="70"
-          x2="22"
-          y2="56"
-          className="stroke-clay/50 motion-safe:animate-pulse"
-          strokeWidth="2.5"
+          x1="64"
+          y1="104"
+          x2="36"
+          y2="84"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.75"
           strokeDasharray="3 3"
           strokeLinecap="round"
+          className="motion-safe:animate-pulse"
         />
+        <circle cx="64" cy="64" r="3" fill="var(--ui-accent-warm)" />
       </>
     ),
   },
   carry: {
     render: () => (
       <>
-        <line x1="18" y1="82" x2="102" y2="82" className="stroke-border-subtle" strokeWidth="2" strokeLinecap="round" />
-        <circle cx="60" cy="24" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <line x1="60" y1="30" x2="60" y2="56" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-        <polyline points="50,80 60,56 70,80" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        <line x1="50" y1="36" x2="46" y2="60" className="stroke-sage" strokeWidth="3" strokeLinecap="round" />
-        <line x1="70" y1="36" x2="74" y2="60" className="stroke-sage" strokeWidth="3" strokeLinecap="round" />
-        <rect x="41" y="59" width="10" height="6" rx="2" className="fill-clay" />
-        <rect x="69" y="59" width="10" height="6" rx="2" className="fill-clay" />
+        <g
+          fill="none"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="90" cy="30" r="6" fill="var(--ui-primary-tint)" />
+          <line x1="90" y1="36" x2="90" y2="76" />
+          <polyline points="76,114 90,76 104,114" />
+          <line x1="76" y1="48" x2="70" y2="82" />
+          <line x1="104" y1="48" x2="110" y2="82" />
+        </g>
+        <rect x="63" y="82" width="14" height="8" rx="2" fill="var(--ui-accent-warm)" />
+        <rect x="103" y="82" width="14" height="8" rx="2" fill="var(--ui-accent-warm)" />
       </>
     ),
   },
   "cardio-row": {
     render: () => (
       <>
-        <line x1="16" y1="74" x2="104" y2="74" className="stroke-border-subtle" strokeWidth="3" strokeLinecap="round" />
-        <circle cx="46" cy="38" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <line x1="48" y1="44" x2="58" y2="68" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-        <polyline points="58,68 78,60 92,72" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        <line x1="50" y1="48" x2="74" y2="48" className="stroke-sage" strokeWidth="3" strokeLinecap="round" />
-        <circle cx="80" cy="48" r="3" className="fill-clay motion-safe:animate-pulse" />
+        <line
+          x1="28"
+          y1="104"
+          x2="152"
+          y2="104"
+          stroke="var(--ui-border)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+        />
+        <g
+          fill="none"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="68" cy="52" r="6" fill="var(--ui-primary-tint)" />
+          <line x1="72" y1="58" x2="86" y2="94" />
+          <polyline points="86,94 116,84 136,102" />
+          <line x1="74" y1="68" x2="112" y2="68" />
+        </g>
+        <circle
+          cx="120"
+          cy="68"
+          r="4"
+          fill="var(--ui-accent-warm)"
+          className="motion-safe:animate-pulse"
+        />
       </>
     ),
   },
   walk: {
     render: () => (
       <>
-        <line x1="18" y1="82" x2="102" y2="82" className="stroke-border-subtle" strokeWidth="2" strokeLinecap="round" />
-        <circle cx="60" cy="24" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <line x1="60" y1="30" x2="58" y2="54" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-        <polyline points="58,54 46,78" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" />
-        <polyline points="58,54 74,76" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" />
-        <line x1="58" y1="36" x2="72" y2="48" className="stroke-clay/70 motion-safe:animate-pulse" strokeWidth="2.5" strokeLinecap="round" />
-        <line x1="58" y1="36" x2="46" y2="48" className="stroke-sage" strokeWidth="2.5" strokeLinecap="round" />
+        <g
+          fill="none"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="90" cy="32" r="6" fill="var(--ui-primary-tint)" />
+          <line x1="90" y1="38" x2="88" y2="74" />
+          <line x1="88" y1="74" x2="70" y2="112" />
+          <line x1="88" y1="74" x2="112" y2="110" />
+          <line x1="88" y1="48" x2="70" y2="66" />
+        </g>
+        <line
+          x1="88"
+          y1="48"
+          x2="108"
+          y2="66"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          className="motion-safe:animate-pulse"
+        />
       </>
     ),
   },
   "mobility-spine": {
     render: () => (
       <>
-        <line x1="16" y1="78" x2="104" y2="78" className="stroke-border-subtle" strokeWidth="2" strokeLinecap="round" />
-        <circle cx="34" cy="48" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        {/* Rounded cat arch */}
-        <path d="M40,48 Q60,30 80,50" fill="none" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
         {/* Cow dip ghost */}
         <path
-          d="M40,50 Q60,62 80,50"
+          d="M62 72 Q90 92 118 72"
           fill="none"
-          className="stroke-clay/50 motion-safe:animate-pulse"
-          strokeWidth="2.5"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="1.75"
           strokeDasharray="3 3"
           strokeLinecap="round"
+          className="motion-safe:animate-pulse"
         />
-        <line x1="42" y1="50" x2="42" y2="76" className="stroke-sage" strokeWidth="3" strokeLinecap="round" />
-        <line x1="80" y1="50" x2="80" y2="76" className="stroke-sage" strokeWidth="3" strokeLinecap="round" />
+        {/* Cat arch Prussian-cobalt */}
+        <g
+          fill="none"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="52" cy="70" r="6" fill="var(--ui-primary-tint)" />
+          <path d="M60 70 Q90 42 120 72" />
+          <line x1="62" y1="72" x2="62" y2="114" />
+          <line x1="120" y1="72" x2="120" y2="114" />
+        </g>
       </>
     ),
   },
   "mobility-open": {
     render: () => (
       <>
-        <line x1="16" y1="76" x2="104" y2="76" className="stroke-border-subtle" strokeWidth="2" strokeLinecap="round" />
-        <circle cx="42" cy="64" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <line x1="48" y1="68" x2="76" y2="68" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-        <polyline points="76,68 92,62 86,74" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        {/* Opening arm */}
-        <path
-          d="M52,66 Q48,36 74,28"
+        <g
           fill="none"
-          className="stroke-clay/70 motion-safe:animate-pulse"
-          strokeWidth="2.5"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
           strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="62" cy="96" r="6" fill="var(--ui-primary-tint)" />
+          <line x1="68" y1="102" x2="114" y2="102" />
+          <polyline points="114,102 138,92 128,112" />
+        </g>
+        {/* Thoracic opening arc */}
+        <path
+          d="M76 98 Q72 54 114 42"
+          fill="none"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          className="motion-safe:animate-pulse"
         />
-        <circle cx="75" cy="28" r="3" className="fill-clay" />
+        <circle cx="116" cy="42" r="3.5" fill="var(--ui-accent-warm)" />
       </>
     ),
   },
   "mobility-stretch": {
     render: () => (
       <>
-        <line x1="14" y1="80" x2="106" y2="80" className="stroke-border-subtle" strokeWidth="2" strokeLinecap="round" />
-        <circle cx="52" cy="40" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <line x1="56" y1="45" x2="72" y2="62" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-        <polyline points="72,62 42,64 42,78" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        <line x1="72" y1="62" x2="96" y2="78" className="stroke-sage" strokeWidth="3" strokeLinecap="round" />
-        {/* Reach up */}
-        <line x1="54" y1="45" x2="54" y2="20" className="stroke-clay motion-safe:animate-pulse" strokeWidth="3" strokeLinecap="round" />
-        <line x1="54" y1="45" x2="36" y2="78" className="stroke-sage" strokeWidth="2.5" strokeLinecap="round" />
+        <g
+          fill="none"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="80" cy="58" r="6" fill="var(--ui-primary-tint)" />
+          <line x1="84" y1="64" x2="108" y2="90" />
+          <polyline points="108,90 64,92 64,114" />
+          <line x1="108" y1="90" x2="142" y2="114" />
+          <line x1="82" y1="66" x2="56" y2="114" />
+        </g>
+        <path
+          d="M82 64 V28 M77 34 L82 27 L87 34"
+          fill="none"
+          stroke="var(--ui-accent-warm)"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="motion-safe:animate-pulse"
+        />
       </>
     ),
   },
   "mobility-hips": {
     render: () => (
       <>
-        <line x1="16" y1="78" x2="104" y2="78" className="stroke-border-subtle" strokeWidth="2" strokeLinecap="round" />
-        <circle cx="60" cy="34" r="6" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-        <line x1="60" y1="40" x2="60" y2="64" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-        {/* 90/90 legs */}
-        <polyline points="60,64 38,66 36,78" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        <polyline points="60,64 82,66 88,78" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        <path
-          d="M42,56 Q60,48 78,56"
+        <g
           fill="none"
-          className="stroke-clay/60 motion-safe:animate-pulse"
+          stroke="var(--ui-primary)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="90" cy="46" r="6" fill="var(--ui-primary-tint)" />
+          <line x1="90" y1="52" x2="90" y2="90" />
+          <polyline points="90,90 56,94 52,114" />
+          <polyline points="90,90 124,94 132,114" />
+        </g>
+        <path
+          d="M62 80 Q90 66 118 80"
+          fill="none"
+          stroke="var(--ui-accent-warm)"
           strokeWidth="2"
           strokeDasharray="3 3"
           strokeLinecap="round"
+          className="motion-safe:animate-pulse"
         />
       </>
     ),
@@ -443,37 +825,53 @@ const POSE_MAP: Record<string, PoseConfig> = {
 function DefaultCalmPose() {
   return (
     <>
-      <line x1="20" y1="80" x2="100" y2="80" className="stroke-border-subtle" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="60" cy="28" r="7" className="fill-sage/20 stroke-sage" strokeWidth="2.5" />
-      <line x1="60" y1="35" x2="60" y2="60" className="stroke-sage" strokeWidth="3.5" strokeLinecap="round" />
-      <polyline points="48,78 60,60 72,78" fill="none" className="stroke-sage" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M44,44 Q60,36 76,44" fill="none" className="stroke-clay/70 motion-safe:animate-pulse" strokeWidth="2.5" strokeLinecap="round" />
+      <g
+        fill="none"
+        stroke="var(--ui-primary)"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <circle cx="90" cy="38" r="6.5" fill="var(--ui-primary-tint)" />
+        <line x1="90" y1="45" x2="90" y2="82" />
+        <polyline points="74,112 90,82 106,112" />
+      </g>
+      <path
+        d="M66 60 Q90 48 114 60"
+        fill="none"
+        stroke="var(--ui-accent-warm)"
+        strokeWidth="2"
+        strokeLinecap="round"
+        className="motion-safe:animate-pulse"
+      />
     </>
   );
 }
 
 /**
- * Calm dual-pose SVG vector technique illustration honoring prefers-reduced-motion.
+ * Cohesive Le Corbusier Modulor architectural elevation SVG artwork for all 21
+ * seeded movement poses + default fallback, honoring prefers-reduced-motion.
  */
 export function ExerciseIllustration({
   svgPoseKey,
   titlePl,
-  className = "h-24 w-28",
+  className = "h-24 w-32",
 }: ExerciseIllustrationProps) {
   const pose = POSE_MAP[svgPoseKey];
 
   return (
     <div
-      className={`flex items-center justify-center rounded-xl border border-border-subtle bg-subtle/70 p-2 ${className}`}
+      className={`flex items-center justify-center rounded-[var(--ui-radius-sm)] border border-hairline bg-surface-tinted p-2 ${className}`}
     >
       <svg
-        viewBox="0 0 120 96"
+        viewBox="0 0 180 128"
         role="img"
         aria-label={`Ilustracja techniki: ${titlePl}`}
         data-pose-key={svgPoseKey}
         className="h-full w-full"
       >
         <title>{`Ilustracja techniki: ${titlePl}`}</title>
+        <ModulorElevationBackdrop />
         {pose ? pose.render() : <DefaultCalmPose />}
       </svg>
     </div>

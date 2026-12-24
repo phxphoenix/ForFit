@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ensureDbReady } from "@/db";
 import { getSessionUser } from "@/features/auth/server/session";
@@ -10,6 +11,10 @@ import {
 } from "@/features/workouts/server/workouts-service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Trening — ForFit",
+};
 
 type TreningPageProps = {
   searchParams?: Promise<{ templateId?: string }>;

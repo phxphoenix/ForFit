@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { BRAND_HEX } from "@/components/ui/theme-constants";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -10,8 +11,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#F7F6F2",
-    theme_color: "#4A7C6F",
+    background_color: BRAND_HEX.lightCanvas,
+    theme_color: BRAND_HEX.lightPrimary,
     lang: "pl",
     icons: [
       {

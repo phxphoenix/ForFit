@@ -272,7 +272,7 @@ describe("ProgressClient UI (/postepy)", () => {
         expect.objectContaining({ method: "POST" })
       );
       expect(screen.getAllByText(/75\.2 kg/i).length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByText(/75\.5 kg/i)).toBeTruthy();
+      expect(screen.getAllByText(/75\.5 kg/i).length).toBeGreaterThanOrEqual(1);
     });
   });
 
@@ -331,5 +331,39 @@ describe("ProgressClient UI (/postepy)", () => {
         screen.queryByRole("button", { name: /Usuń pomiar z dnia 2026-11-25/i })
       ).toBeNull();
     });
+  });
+
+  it("supports interactive point inspection via >=44px TrendSvgChart selector buttons with zero SVG role=button nodes and left-aligned PR label", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <ProgressClient
+        initialProgress={INITIAL_PROGRESS}
+        initialMetrics={INITIAL_METRICS}
+        defaultDate="2026-12-04"
+      />
+    );
+
+    // No tiny scaled SVG <g role="button"> hit targets (DEF-1)
+    expect(container.querySelectorAll('svg [role="button"]')).toHaveLength(0);
+
+    // PR dashed-line label is left-aligned away from the final data point
+    const prLabels = Array.from(container.querySelectorAll("svg text")).filter(
+      (el) => (el.textContent ?? "").startsWith("PR ")
+    );
+    expect(prLabels.length).toBeGreaterThanOrEqual(1);
+    for (const label of prLabels) {
+      expect(label.getAttribute("text-anchor")).toBe("start");
+    }
+
+    const firstPointBtn = screen.getByRole("button", {
+      name: /24\.11: 30\.4 kg/i,
+    });
+    expect(firstPointBtn.className).toContain("min-h-11");
+    expect(firstPointBtn.getAttribute("aria-pressed")).toBe("false");
+
+    await user.click(firstPointBtn);
+
+    expect(firstPointBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getAllByText(/30\.4 kg/i).length).toBeGreaterThanOrEqual(1);
   });
 });

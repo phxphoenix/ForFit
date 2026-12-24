@@ -13,6 +13,17 @@ export const NutritionDateQuerySchema = z.object({
 });
 export type NutritionDateQuery = z.infer<typeof NutritionDateQuerySchema>;
 
+export const NutritionDeleteInputSchema = z.object({
+  kind: z.enum(["hydration", "nutrition"]),
+  id: z
+    .string()
+    .trim()
+    .min(1, "Podaj identyfikator wpisu do usunięcia.")
+    .max(128, "Nieprawidłowy identyfikator wpisu."),
+  logDate: IsoDateSchema.optional(),
+});
+export type NutritionDeleteInput = z.infer<typeof NutritionDeleteInputSchema>;
+
 export type HydrationEntryDto = {
   id: string;
   logDate: string;

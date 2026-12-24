@@ -22,7 +22,7 @@ describe("AuthFormCard UI", () => {
     refreshMock.mockReset();
   });
 
-  it("renders Polish login labels, >=16px inputs, >=44px controls, and 1-tap Demo button", async () => {
+  it("renders Forma i Światło split layout, Polish login controls, >=16px inputs, >=44px targets, and 1-tap Demo button", async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
@@ -33,17 +33,46 @@ describe("AuthFormCard UI", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    render(<AuthFormCard mode="login" />);
+    const { container } = render(<AuthFormCard mode="login" />);
+
+    const heroImg = screen.getByRole("img", {
+      name: /Rzeźba schodkowa z trawertynu i mosiądzu/i,
+    });
+    expect(heroImg.getAttribute("src")).toContain(
+      "/assets/generated/forma-scarpa-artifacts.jpg"
+    );
+
+    const shellSection = container.querySelector("section");
+    expect(shellSection?.className).toContain("lg:grid-cols-[1.05fr_1fr]");
 
     const emailInput = screen.getByLabelText("Adres e-mail");
     const passwordInput = screen.getByLabelText("Hasło");
     const submitBtn = screen.getByRole("button", { name: "Zaloguj się" });
     const demoBtn = screen.getByRole("button", { name: /Wypróbuj konto Demo/i });
+    const registerLink = screen.getByRole("link", { name: /Rejestracja/i });
+    const loginLink = screen.getByRole("link", { name: /Logowanie/i });
 
     expect(emailInput.className).toContain("text-base");
     expect(passwordInput.className).toContain("text-base");
     expect(submitBtn.className).toContain("min-h-11");
+    expect(submitBtn.className).toContain("bg-primary");
+    expect(submitBtn.className).toContain("text-primary-fg");
     expect(demoBtn.className).toContain("min-h-11");
+    expect(registerLink.className).toContain("min-h-11");
+    expect(loginLink.className).toContain("min-h-11");
+
+    const strippedOutlineClass = ["outline", "none"].join("-");
+    for (const el of [
+      emailInput,
+      passwordInput,
+      submitBtn,
+      demoBtn,
+      registerLink,
+      loginLink,
+    ]) {
+      expect(el.className).not.toContain(strippedOutlineClass);
+      expect(el.className).toContain("focus-visible:outline");
+    }
 
     await user.click(demoBtn);
 
@@ -51,6 +80,40 @@ describe("AuthFormCard UI", () => {
       expect(fetchMock).toHaveBeenCalledWith("/api/auth/demo", { method: "POST" });
       expect(pushMock).toHaveBeenCalledWith("/");
     });
+  });
+
+  it("submits login credentials to /api/auth/login and renders role=alert on failure", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({
+        ok: false,
+        code: "INVALID_CREDENTIALS",
+        message: "Nieprawidłowy e-mail lub hasło.",
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<AuthFormCard mode="login" />);
+
+    await user.type(screen.getByLabelText("Adres e-mail"), "anna@pawilon.example.com");
+    await user.type(screen.getByLabelText("Hasło"), "Haslo1234!");
+    await user.click(screen.getByRole("button", { name: "Zaloguj się" }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: "anna@pawilon.example.com",
+          password: "Haslo1234!",
+        }),
+      });
+    });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Nieprawidłowy e-mail lub hasło."
+    );
   });
 
   it("displays Polish validation errors returned by register API", async () => {
@@ -70,7 +133,13 @@ describe("AuthFormCard UI", () => {
 
     render(<AuthFormCard mode="register" />);
 
-    await user.type(screen.getByLabelText("Imię lub pseudonim"), "Ania");
+    const strippedOutlineClass = ["outline", "none"].join("-");
+    const displayNameInput = screen.getByLabelText("Imię lub pseudonim");
+    expect(displayNameInput.className).toContain("text-base");
+    expect(displayNameInput.className).not.toContain(strippedOutlineClass);
+    expect(displayNameInput.className).toContain("focus-visible:outline");
+
+    await user.type(displayNameInput, "Ania");
     await user.type(screen.getByLabelText("Adres e-mail"), "ania@example.com");
     await user.type(screen.getByLabelText("Hasło"), "123");
     await user.click(screen.getByRole("button", { name: "Utwórz konto" }));

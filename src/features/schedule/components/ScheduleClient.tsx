@@ -19,6 +19,18 @@ import {
   type ScheduleEntryDto,
   type WeeklyScheduleDto,
 } from "@/features/schedule/contracts";
+import {
+  ActionButton,
+  EditorialBadge,
+  EditorialInput,
+  EditorialSelect,
+  EditorialSurface,
+  StatusBanner,
+} from "@/components/ui/editorial-primitives";
+import {
+  FOCUS_RING_CLASS,
+  GENERATED_ASSETS,
+} from "@/components/ui/theme-constants";
 
 type ScheduleClientProps = {
   initialSchedule: WeeklyScheduleDto;
@@ -34,6 +46,30 @@ type ApiFailureShape = {
 type ApiEnvelope<T> = { ok: true; data: T } | ApiFailureShape;
 
 const DAY_TYPES: readonly DayType[] = ["TRAINING", "RECOVERY", "REST"];
+
+const MONOLITH_BY_DAY_TYPE: Record<
+  DayType,
+  { src: string; altPrefixPl: string; roleTitlePl: string; barClass: string }
+> = {
+  TRAINING: {
+    src: GENERATED_ASSETS.monolithStrength,
+    altPrefixPl: "Kobaltowy monolit siły",
+    roleTitlePl: "Filar siły",
+    barClass: "border-b-[3px] border-b-primary",
+  },
+  RECOVERY: {
+    src: GENERATED_ASSETS.monolithRecovery,
+    altPrefixPl: "Terakotowa stela regeneracji",
+    roleTitlePl: "Łuk regeneracji",
+    barClass: "border-b-[3px] border-b-terracotta",
+  },
+  REST: {
+    src: GENERATED_ASSETS.monolithRest,
+    altPrefixPl: "Trawertynowy blok ciszy i odpoczynku",
+    roleTitlePl: "Cisza i odpoczynek",
+    barClass: "border-b-[3px] border-b-brass",
+  },
+};
 
 const noopSubscribe = () => () => {};
 
@@ -117,6 +153,9 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
   const trainingDaysCount = draftEntries.filter(
     (e) => e.dayType === "TRAINING"
   ).length;
+  const recoveryDaysCount = draftEntries.filter(
+    (e) => e.dayType === "RECOVERY"
+  ).length;
   const recoveryOrRestCount = draftEntries.length - trainingDaysCount;
   const availableSwapTargets = draftEntries.filter(
     (e) => e.dayType === "REST" || e.dayType === "RECOVERY"
@@ -124,7 +163,9 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
 
   function updateDraftDay(
     dayOfWeek: number,
-    patch: Partial<Pick<ScheduleEntryDto, "dayType" | "templateId" | "preferredTime">>
+    patch: Partial<
+      Pick<ScheduleEntryDto, "dayType" | "templateId" | "preferredTime">
+    >
   ) {
     setDraftEntries((prev) =>
       prev.map((entry) => {
@@ -348,14 +389,10 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
         subscriptionCount: Math.max(1, prev.subscriptionCount),
         settings: { ...prev.settings, remindersEnabled: true },
       }));
-      setStatusMessage(
-        "Włączono łagodne przypomnienia na dni treningowe."
-      );
+      setStatusMessage("Włączono łagodne przypomnienia na dni treningowe.");
       router.refresh();
     } catch {
-      setErrorMessage(
-        "Nie udało się aktywować powiadomień na tym urządzeniu."
-      );
+      setErrorMessage("Nie udało się aktywować powiadomień na tym urządzeniu.");
     } finally {
       setIsPushBusy(false);
     }
@@ -455,258 +492,323 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
     (schedule.subscriptionCount > 0 || currentEndpoint !== null);
 
   return (
-    <div className="flex flex-col gap-5 pb-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">
-          Plan tygodnia
-        </h1>
-        <p className="text-sm text-muted">
-          Zaplanuj dni treningowe, regenerację i odpoczynek bez presji. Gdy
-          dzień się zmieni, jednym kliknięciem przesuniesz trening w ramach
-          tygodnia.
-        </p>
+    <div className="flex flex-col gap-6 pb-8">
+      {/* Architectural 7-Pillar Colonnade Hero */}
+      <header className="relative overflow-hidden rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-monolith-deep shadow-[var(--ui-shadow-sm)]">
+        <img
+          src={GENERATED_ASSETS.colonnadeRhythm}
+          alt="Siedem trawertynowych filarów kolumnady odbijających się w spokojnym basenie bazaltowym"
+          className="absolute inset-0 h-full w-full object-cover object-[50%_40%]"
+        />
+        <div className="relative z-10 flex min-h-[14.5rem] flex-col justify-end gap-2 bg-gradient-to-r from-monolith-deep/92 via-monolith-deep/70 to-monolith-deep/20 p-6 text-monolith-fg sm:p-7">
+          <p className="font-mono text-xs font-medium uppercase tracking-[0.14em] text-monolith-brass">
+            Kolumnada 7 filarów
+          </p>
+          <h1 className="font-display text-[clamp(1.875rem,3.6vw,2.75rem)] font-bold leading-[1.06] tracking-[-0.025em] text-monolith-fg">
+            Plan tygodnia
+          </h1>
+          <p className="max-w-[58ch] text-sm leading-relaxed text-monolith-muted sm:text-[0.96rem]">
+            Zaplanuj dni treningowe, regenerację i odpoczynek bez presji. Gdy
+            dzień się zmieni, jednym kliknięciem przesuniesz trening w ramach
+            tygodnia.
+          </p>
+          <p className="mt-1 font-mono text-xs uppercase tracking-[0.08em] text-monolith-fg/90 tabular-nums">
+            7 dni · {trainingDaysCount} filary siły · {recoveryDaysCount}{" "}
+            regeneracji · bez presji
+          </p>
+        </div>
       </header>
 
       {errorMessage ? (
-        <div
-          role="alert"
-          className="rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
-        >
-          {errorMessage}
-        </div>
+        <StatusBanner tone="danger">{errorMessage}</StatusBanner>
       ) : null}
 
       {statusMessage ? (
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-2xl border border-sage/30 bg-sage/10 px-4 py-3 text-sm text-ink"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-sage" aria-hidden="true" />
-          <span>{statusMessage}</span>
-        </div>
+        <StatusBanner tone="success">
+          <span className="inline-flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{statusMessage}</span>
+          </span>
+        </StatusBanner>
       ) : null}
 
       {/* Calm weekly balance overview */}
-      <section className="rounded-3xl border border-border-subtle bg-surface p-5 shadow-sm">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <CalendarDays className="h-5 w-5 text-sage" aria-hidden="true" />
-            <h2 className="text-base font-semibold text-ink">
+      <EditorialSurface variant="slab" padding="md">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <CalendarDays
+              className="h-5 w-5 text-primary"
+              aria-hidden="true"
+            />
+            <h2 className="font-display text-lg font-bold tracking-[-0.015em] text-ink">
               Równowaga tygodnia
             </h2>
           </div>
-          <span className="rounded-full bg-subtle px-3 py-1 text-xs font-medium text-ink tabular-nums">
-            {trainingDaysCount} / {schedule.settings.targetSessionsPerWeek} sesje
-          </span>
+          <EditorialBadge tone="accent" className="tabular-nums">
+            {trainingDaysCount} / {schedule.settings.targetSessionsPerWeek}{" "}
+            sesje
+          </EditorialBadge>
         </div>
-        <p className="mt-2 text-sm text-muted tabular-nums">
+        <p className="mt-2.5 text-sm leading-relaxed text-muted tabular-nums">
           Zaplanowano {trainingDaysCount} dni treningowe oraz{" "}
           {recoveryOrRestCount} dni regeneracji i odpoczynku.
         </p>
+
+        {/* Monolith material legend */}
+        <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-hairline pt-3 font-mono text-xs text-muted">
+          <span className="inline-flex items-center gap-2">
+            <span
+              className="h-2.5 w-2.5 rounded-[1px] bg-primary"
+              aria-hidden="true"
+            />
+            Trening · Filar siły
+          </span>
+          <span className="inline-flex items-center gap-2">
+            <span
+              className="h-2.5 w-2.5 rounded-[1px] bg-terracotta"
+              aria-hidden="true"
+            />
+            Regeneracja · Łuk oddechu
+          </span>
+          <span className="inline-flex items-center gap-2">
+            <span
+              className="h-2.5 w-2.5 rounded-[1px] border border-border-subtle bg-surface"
+              aria-hidden="true"
+            />
+            Odpoczynek · Cisza
+          </span>
+        </div>
+
         {recoveryOrRestCount === 0 ? (
-          <p className="mt-2 text-xs text-clay">
+          <p className="mt-2.5 text-xs font-medium text-terracotta">
             Warto zostawić co najmniej 1 dzień na regenerację lub spokojny
             odpoczynek.
           </p>
         ) : null}
-      </section>
+      </EditorialSurface>
 
-      {/* Mon-Sun Planner List */}
+      {/* Mon-Sun Sculptural Monolith Planner Grid */}
       <section
         aria-label="Harmonogram tygodnia"
-        className="flex flex-col gap-3"
+        className="grid grid-cols-1 gap-4 md:grid-cols-2"
       >
         {draftEntries.map((entry) => {
           const isToday = entry.dayOfWeek === schedule.todayDayOfWeek;
           const isPickerOpen = reschedulingFromDay === entry.dayOfWeek;
+          const monolith = MONOLITH_BY_DAY_TYPE[entry.dayType];
 
           return (
             <article
               key={entry.dayOfWeek}
-              className={`rounded-3xl border bg-surface p-4 shadow-sm transition-colors ${
-                isToday ? "border-sage" : "border-border-subtle"
+              data-today={isToday ? "true" : undefined}
+              className={`flex flex-col overflow-hidden rounded-[var(--ui-radius-sm)] border bg-surface shadow-[var(--ui-shadow-sm)] transition-colors ${
+                isToday
+                  ? "border-terracotta border-t-2 border-t-terracotta"
+                  : "border-hairline border-t-2 border-t-brass"
               }`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-base font-semibold text-ink">
-                    {entry.dayLabelPl}
-                  </h3>
+              {/* Sculptural Monolith Photograph above day controls */}
+              <div
+                className={`relative h-36 w-full overflow-hidden bg-surface-tinted ${monolith.barClass}`}
+              >
+                <img
+                  src={monolith.src}
+                  alt={`${monolith.altPrefixPl} — ${entry.dayLabelPl}`}
+                  className="h-full w-full object-cover object-[50%_54%] transition-transform duration-300"
+                />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-monolith-deep/85 via-monolith-deep/45 to-transparent px-4 py-2.5 text-monolith-fg">
+                  <span className="font-mono text-xs font-medium uppercase tracking-[0.1em]">
+                    {entry.shortLabelPl} · {monolith.roleTitlePl}
+                  </span>
                   {isToday ? (
-                    <span className="rounded-full bg-sage/15 px-2.5 py-0.5 text-xs font-medium text-sage">
+                    <span className="rounded-[var(--ui-radius-sm)] bg-terracotta px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-monolith-fg">
                       Dzisiaj
                     </span>
                   ) : null}
                 </div>
+              </div>
 
-                {entry.dayType === "TRAINING" && availableSwapTargets.length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setReschedulingFromDay((prev) =>
-                        prev === entry.dayOfWeek ? null : entry.dayOfWeek
-                      )
-                    }
-                    disabled={isSaving || isRescheduling}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl border border-sage/40 bg-sage/10 px-3.5 py-2 text-sm font-medium text-sage transition-colors hover:bg-sage/20 disabled:opacity-60"
-                  >
-                    <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
-                    Przesuń trening
-                  </button>
+              <div className="flex flex-1 flex-col gap-3.5 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-display text-lg font-bold tracking-[-0.015em] text-ink">
+                    {entry.dayLabelPl}
+                  </h3>
+
+                  {entry.dayType === "TRAINING" &&
+                  availableSwapTargets.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setReschedulingFromDay((prev) =>
+                          prev === entry.dayOfWeek ? null : entry.dayOfWeek
+                        )
+                      }
+                      disabled={isSaving || isRescheduling}
+                      className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[var(--ui-radius-sm)] border border-primary/35 bg-accent-soft px-3.5 py-2 text-sm font-semibold text-primary transition-colors hover:border-primary hover:bg-primary hover:text-primary-fg disabled:cursor-not-allowed disabled:opacity-55 ${FOCUS_RING_CLASS}`}
+                    >
+                      <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
+                      Przesuń trening
+                    </button>
+                  ) : null}
+                </div>
+
+                {/* Day type selector */}
+                <div
+                  role="group"
+                  aria-label={`Typ dnia dla ${entry.dayLabelPl}`}
+                  className="grid grid-cols-3 gap-2"
+                >
+                  {DAY_TYPES.map((type) => {
+                    const active = entry.dayType === type;
+                    return (
+                      <button
+                        key={type}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          updateDraftDay(entry.dayOfWeek, { dayType: type })
+                        }
+                        className={`min-h-11 cursor-pointer rounded-[var(--ui-radius-sm)] border px-2 py-2 text-sm font-semibold transition-colors ${FOCUS_RING_CLASS} ${
+                          active
+                            ? type === "TRAINING"
+                              ? "border-primary bg-primary text-primary-fg"
+                              : type === "RECOVERY"
+                                ? "border-terracotta bg-warm-soft text-terracotta"
+                                : "border-brass bg-subtle text-ink"
+                            : "border-border-subtle bg-canvas text-muted hover:border-primary/50 hover:text-ink"
+                        }`}
+                      >
+                        {DAY_TYPE_LABELS_PL[type]}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Template & Preferred Time */}
+                {entry.dayType !== "REST" ? (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
+                    <div className="flex flex-col gap-1">
+                      <label
+                        htmlFor={`plan-tpl-${entry.dayOfWeek}`}
+                        className="font-mono text-xs font-medium uppercase tracking-[0.06em] text-muted"
+                      >
+                        Szablon treningu
+                      </label>
+                      <EditorialSelect
+                        id={`plan-tpl-${entry.dayOfWeek}`}
+                        aria-label={`Szablon treningu dla ${entry.dayLabelPl}`}
+                        value={entry.templateId ?? ""}
+                        onChange={(e) =>
+                          updateDraftDay(entry.dayOfWeek, {
+                            templateId: e.target.value ? e.target.value : null,
+                          })
+                        }
+                      >
+                        <option value="">Dowolny trening / bez szablonu</option>
+                        {schedule.templates.map((tpl) => (
+                          <option key={tpl.id} value={tpl.id}>
+                            {tpl.namePl} ({tpl.estimatedMinutes} min)
+                          </option>
+                        ))}
+                      </EditorialSelect>
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <label
+                        htmlFor={`plan-time-${entry.dayOfWeek}`}
+                        className="flex items-center gap-1 font-mono text-xs font-medium uppercase tracking-[0.06em] text-muted"
+                      >
+                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                        Pora
+                      </label>
+                      <EditorialInput
+                        id={`plan-time-${entry.dayOfWeek}`}
+                        aria-label={`Preferowana godzina dla ${entry.dayLabelPl}`}
+                        type="time"
+                        value={entry.preferredTime}
+                        onChange={(e) =>
+                          updateDraftDay(entry.dayOfWeek, {
+                            preferredTime: e.target.value,
+                          })
+                        }
+                        className="tabular-nums"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <p className="border-t border-hairline pt-2.5 text-xs leading-relaxed text-muted">
+                    Dzień pełnego odpoczynku — brak przypomnień i pełne
+                    zachowanie serii.
+                  </p>
+                )}
+
+                {/* Guilt-free 1-tap reschedule target selector */}
+                {isPickerOpen ? (
+                  <div className="rounded-[var(--ui-radius-sm)] border border-primary/30 bg-accent-soft p-3.5">
+                    <p className="text-sm font-medium text-ink">
+                      Wybierz nowy dzień w tym tygodniu — bez żadnej kary:
+                    </p>
+                    <div className="mt-2.5 flex flex-wrap gap-2">
+                      {availableSwapTargets.map((target) => (
+                        <button
+                          key={target.dayOfWeek}
+                          type="button"
+                          onClick={() =>
+                            handleReschedule(entry.dayOfWeek, target.dayOfWeek)
+                          }
+                          disabled={isRescheduling}
+                          className={`inline-flex min-h-11 cursor-pointer items-center rounded-[var(--ui-radius-sm)] border border-border-subtle bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:border-primary hover:bg-primary hover:text-primary-fg disabled:cursor-not-allowed disabled:opacity-55 ${FOCUS_RING_CLASS}`}
+                        >
+                          {target.dayLabelPl} ({DAY_TYPE_LABELS_PL[target.dayType]})
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => setReschedulingFromDay(null)}
+                        className={`inline-flex min-h-11 cursor-pointer items-center rounded-[var(--ui-radius-sm)] border border-transparent px-3 py-2 text-sm font-medium text-muted hover:text-ink ${FOCUS_RING_CLASS}`}
+                      >
+                        Anuluj
+                      </button>
+                    </div>
+                  </div>
                 ) : null}
               </div>
-
-              {/* Day type selector */}
-              <div
-                role="group"
-                aria-label={`Typ dnia dla ${entry.dayLabelPl}`}
-                className="mt-3 grid grid-cols-3 gap-2"
-              >
-                {DAY_TYPES.map((type) => {
-                  const active = entry.dayType === type;
-                  return (
-                    <button
-                      key={type}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() =>
-                        updateDraftDay(entry.dayOfWeek, { dayType: type })
-                      }
-                      className={`min-h-11 rounded-2xl border px-2 py-2 text-sm font-medium transition-colors ${
-                        active
-                          ? type === "TRAINING"
-                            ? "border-sage bg-sage text-white"
-                            : type === "RECOVERY"
-                              ? "border-clay bg-clay/15 text-ink"
-                              : "border-sage bg-subtle text-ink"
-                          : "border-border-subtle bg-canvas text-muted hover:text-ink"
-                      }`}
-                    >
-                      {DAY_TYPE_LABELS_PL[type]}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Template & Preferred Time */}
-              {entry.dayType !== "REST" ? (
-                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
-                  <div className="flex flex-col gap-1">
-                    <label
-                      htmlFor={`plan-tpl-${entry.dayOfWeek}`}
-                      className="text-xs font-medium text-muted"
-                    >
-                      Szablon treningu
-                    </label>
-                    <select
-                      id={`plan-tpl-${entry.dayOfWeek}`}
-                      aria-label={`Szablon treningu dla ${entry.dayLabelPl}`}
-                      value={entry.templateId ?? ""}
-                      onChange={(e) =>
-                        updateDraftDay(entry.dayOfWeek, {
-                          templateId: e.target.value ? e.target.value : null,
-                        })
-                      }
-                      className="min-h-11 w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-base text-ink focus:border-sage focus:outline-none"
-                    >
-                      <option value="">Dowolny trening / bez szablonu</option>
-                      {schedule.templates.map((tpl) => (
-                        <option key={tpl.id} value={tpl.id}>
-                          {tpl.namePl} ({tpl.estimatedMinutes} min)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="flex flex-col gap-1">
-                    <label
-                      htmlFor={`plan-time-${entry.dayOfWeek}`}
-                      className="flex items-center gap-1 text-xs font-medium text-muted"
-                    >
-                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                      Pora
-                    </label>
-                    <input
-                      id={`plan-time-${entry.dayOfWeek}`}
-                      aria-label={`Preferowana godzina dla ${entry.dayLabelPl}`}
-                      type="time"
-                      value={entry.preferredTime}
-                      onChange={(e) =>
-                        updateDraftDay(entry.dayOfWeek, {
-                          preferredTime: e.target.value,
-                        })
-                      }
-                      className="min-h-11 w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-base tabular-nums text-ink focus:border-sage focus:outline-none"
-                    />
-                  </div>
-                </div>
-              ) : (
-                <p className="mt-2.5 text-xs text-muted">
-                  Dzień pełnego odpoczynku — brak przypomnień i pełne zachowanie
-                  serii.
-                </p>
-              )}
-
-              {/* Guilt-free 1-tap reschedule target selector */}
-              {isPickerOpen ? (
-                <div className="mt-3 rounded-2xl border border-sage/30 bg-subtle/70 p-3.5">
-                  <p className="text-sm font-medium text-ink">
-                    Wybierz nowy dzień w tym tygodniu — bez żadnej kary:
-                  </p>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    {availableSwapTargets.map((target) => (
-                      <button
-                        key={target.dayOfWeek}
-                        type="button"
-                        onClick={() =>
-                          handleReschedule(entry.dayOfWeek, target.dayOfWeek)
-                        }
-                        disabled={isRescheduling}
-                        className="inline-flex min-h-11 items-center rounded-xl border border-border-subtle bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:border-sage hover:bg-sage/10"
-                      >
-                        {target.dayLabelPl} ({DAY_TYPE_LABELS_PL[target.dayType]})
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => setReschedulingFromDay(null)}
-                      className="inline-flex min-h-11 items-center rounded-xl border border-transparent px-3 py-2 text-sm text-muted hover:text-ink"
-                    >
-                      Anuluj
-                    </button>
-                  </div>
-                </div>
-              ) : null}
             </article>
           );
         })}
       </section>
 
-      <button
-        type="button"
+      <ActionButton
+        variant="primary"
         onClick={saveDraftToServer}
         disabled={isSaving || isRescheduling}
-        className="inline-flex min-h-11 w-full items-center justify-center rounded-2xl bg-sage px-5 py-3 text-base font-medium text-white transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
+        className="w-full py-3 text-base"
       >
         {isSaving
           ? "Zapisywanie planu..."
           : hasUnsavedChanges
             ? "Zapisz plan tygodnia"
             : "Zapisz zmiany planu"}
-      </button>
+      </ActionButton>
 
       {/* Non-intrusive Web Push Reminders */}
-      <section className="rounded-3xl border border-border-subtle bg-surface p-5 shadow-sm">
-        <div className="flex items-start gap-2.5">
-          <Bell className="mt-0.5 h-5 w-5 shrink-0 text-clay" aria-hidden="true" />
+      <EditorialSurface variant="slab" padding="md">
+        <div className="flex items-start gap-3">
+          <Bell
+            className="mt-0.5 h-5 w-5 shrink-0 text-terracotta"
+            aria-hidden="true"
+          />
           <div className="flex flex-col gap-1">
-            <h2 className="text-base font-semibold text-ink">
+            <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-terracotta">
+              Spokojny impuls · Web Push
+            </p>
+            <h2 className="font-display text-lg font-bold tracking-[-0.015em] text-ink">
               Łagodne przypomnienia (Web Push)
             </h2>
-            <p className="text-sm text-muted">
+            <p className="text-sm leading-relaxed text-muted">
               Wysyłamy spokojne przypomnienie wyłącznie w zaplanowane dni
               treningowe, poza ciszą nocną (
-              <span className="tabular-nums">
+              <span className="font-mono tabular-nums text-ink">
                 {schedule.settings.quietHoursStart}–
                 {schedule.settings.quietHoursEnd}
               </span>
@@ -716,16 +818,16 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
         </div>
 
         {!pushSupported ? (
-          <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-border-subtle bg-canvas p-4 text-sm text-ink">
+          <div className="mt-4 flex items-start gap-2.5 rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas p-4 text-sm text-ink">
             <Smartphone
-              className="mt-0.5 h-5 w-5 shrink-0 text-sage"
+              className="mt-0.5 h-5 w-5 shrink-0 text-primary"
               aria-hidden="true"
             />
             <div className="flex flex-col gap-1">
               <p className="font-medium">
                 Tryb powiadomień wymaga aplikacji na ekranie początkowym
               </p>
-              <p className="text-xs text-muted">
+              <p className="text-xs leading-relaxed text-muted">
                 Na iPhone powiadomienia push działają po dodaniu ForFit do
                 ekranu początkowego (Udostępnij &rarr; Do ekranu początkowego) w
                 iOS 16.4+.
@@ -735,51 +837,51 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
         ) : (
           <div className="mt-4 flex flex-col gap-2.5">
             {!pushActive ? (
-              <button
-                type="button"
+              <ActionButton
+                variant="primary"
                 onClick={handleEnablePush}
                 disabled={isPushBusy}
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-sage px-4 py-3 text-base font-medium text-white transition-opacity hover:opacity-95 disabled:opacity-60"
+                className="w-full py-3 text-base"
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 {isPushBusy
                   ? "Aktywowanie..."
                   : "Włącz łagodne przypomnienia"}
-              </button>
+              </ActionButton>
             ) : (
               <div className="flex flex-col gap-2 sm:flex-row">
-                <button
-                  type="button"
+                <ActionButton
+                  variant="secondary"
                   onClick={handleSendTestPush}
                   disabled={isPushBusy}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl border border-sage bg-sage/10 px-4 py-2.5 text-sm font-medium text-sage transition-colors hover:bg-sage/20 disabled:opacity-60"
+                  className="flex-1"
                 >
                   <Bell className="h-4 w-4" aria-hidden="true" />
                   Wyślij próbne powiadomienie
-                </button>
-                <button
-                  type="button"
+                </ActionButton>
+                <ActionButton
+                  variant="brass"
                   onClick={handleDisablePush}
                   disabled={isPushBusy}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-canvas px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-subtle disabled:opacity-60"
+                  className="flex-1"
                 >
                   <BellOff className="h-4 w-4" aria-hidden="true" />
                   Wyłącz przypomnienia
-                </button>
+                </ActionButton>
               </div>
             )}
           </div>
         )}
 
-        <div className="mt-3">
+        <div className="mt-3 border-t border-hairline pt-2">
           <Link
             href="/ustawienia"
-            className="inline-flex min-h-11 items-center text-sm font-medium text-sage hover:underline"
+            className={`inline-flex min-h-11 items-center rounded-[var(--ui-radius-sm)] text-sm font-semibold text-primary hover:underline ${FOCUS_RING_CLASS}`}
           >
             Zmień godziny ciszy nocnej i strefę czasową w Ustawieniach &rarr;
           </Link>
         </div>
-      </section>
+      </EditorialSurface>
     </div>
   );
 }
