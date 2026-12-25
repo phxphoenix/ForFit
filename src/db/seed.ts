@@ -126,6 +126,22 @@ export const SYSTEM_EXERCISES: SeedExercise[] = [
     svgPoseKey: "pushup",
     videoUrl: null,
   },
+  {
+    id: "ex-pompka-z-pauza",
+    slug: "pompka-z-pauza",
+    namePl: "Pompka z pauzą przy podłożu",
+    movementPattern: "HORIZONTAL_PUSH",
+    primaryMuscle: "CHEST",
+    equipment: "BODYWEIGHT",
+    setType: "BODYWEIGHT",
+    cuesPl: [
+      "Utrzymuj jedną linię od pięt do czubka głowy, dłonie ustaw pod barkami.",
+      "Opuść klatkę tuż nad podłogę i zatrzymaj ruch na pełną 1 sekundę z napiętym brzuchem.",
+      "Wypchnij się płynnie w górę z wydechem, nie pozwalając biodrom opadać.",
+    ],
+    svgPoseKey: "pushup",
+    videoUrl: null,
+  },
 
   // HORIZONTAL_PUSH - CHEST (fly)
   {
@@ -201,6 +217,22 @@ export const SYSTEM_EXERCISES: SeedExercise[] = [
     cuesPl: [
       "Napnij lekko brzuch, aby nie wyginać dolnego odcinka pleców.",
       "Prowadź łokcie delikatnie przed linią tułowia.",
+    ],
+    svgPoseKey: "overhead-press",
+    videoUrl: null,
+  },
+  {
+    id: "ex-wyciskanie-hantli-nad-glowe-stojac",
+    slug: "wyciskanie-hantli-nad-glowe-stojac",
+    namePl: "Wyciskanie hantli nad głowę stojąc",
+    movementPattern: "VERTICAL_PUSH",
+    primaryMuscle: "SHOULDERS",
+    equipment: "FREE_WEIGHT",
+    setType: "STRENGTH",
+    cuesPl: [
+      "Stań stabilnie na szerokość bioder, napnij pośladki i żebra, delikatnie schowaj brodę.",
+      "Wyciskaj hantle pionowo w górę nad linię uszu z wydechem, bez przeprostu w lędźwiach.",
+      "Opuszczaj ciężar spokojnie i kontrolowanie do linii barków.",
     ],
     svgPoseKey: "overhead-press",
     videoUrl: null,
@@ -402,6 +434,22 @@ export const SYSTEM_EXERCISES: SeedExercise[] = [
     cuesPl: [
       "Trzymaj hantel blisko klatki piersiowej, łokcie skieruj w dół.",
       "Zejdź spokojnie między kolana, utrzymując całe stopy na ziemi.",
+    ],
+    svgPoseKey: "squat",
+    videoUrl: null,
+  },
+  {
+    id: "ex-przysiad-ze-sztanga",
+    slug: "przysiad-ze-sztanga",
+    namePl: "Przysiad ze sztangą na plecach",
+    movementPattern: "KNEE_DOMINANT",
+    primaryMuscle: "QUADS",
+    equipment: "FREE_WEIGHT",
+    setType: "STRENGTH",
+    cuesPl: [
+      "Ułóż sztangę stabilnie na górnej części pleców, rozłóż ciężar równomiernie na środku stopy i napnij brzuch.",
+      "Prowadź kolana w linii palców stóp, schodząc płynnie poniżej równoległości z wdechem przeponowym.",
+      "Wstań dynamicznie z wydechem, nie zaokrąglając odcinka lędźwiowego w dolnej pozycji.",
     ],
     svgPoseKey: "squat",
     videoUrl: null,

@@ -6,7 +6,6 @@ export type ExerciseMediaEntry = {
   readonly altPl: string;
   readonly poseKey: string;
   readonly slugs: readonly string[];
-  readonly nameKeywords: readonly string[];
 };
 
 /**
@@ -27,28 +26,34 @@ export const GENERATED_ASSETS = {
   proteinStoneChannel: "/assets/generated/protein-stone-channel.jpg",
 } as const;
 
+/**
+ * Strict 1:1 mapping between each produced HD exercise demonstration loop and
+ * its exact canonical exercise slug in SYSTEM_EXERCISES.
+ *
+ * IMPORTANT: Never add generic svgPoseKey fallbacks or fuzzy name keywords here —
+ * unmapped exercises must render their architectural Modulor SVG until a dedicated
+ * animation is produced for that exact exercise.
+ */
 const MEDIA_ENTRIES: readonly ExerciseMediaEntry[] = [
   {
     id: "goblet-squat",
     videoSrc: "/assets/generated/goblet-squat-flow-opt.mp4",
     posterSrc: "/assets/generated/goblet-squat-poster.jpg",
-    titlePl: "Przysiad kielichowy (Goblet Squat)",
+    titlePl: "Przysiad kielichowy z hantlem (Goblet Squat)",
     altPl:
       "Animacja techniki: Przysiad kielichowy (Goblet Squat) w pawilonie Forma i Światło",
     poseKey: "squat",
-    slugs: ["przysiad-kielichowy-hantel", "goblet-squat"],
-    nameKeywords: ["przysiad kielichowy", "goblet squat"],
+    slugs: ["przysiad-kielichowy-hantel"],
   },
   {
     id: "pushup-pause",
     videoSrc: "/assets/generated/pushup-pause-flow-opt.mp4",
     posterSrc: "/assets/generated/02-pushup-pause-woman-keyframe.jpg",
-    titlePl: "Pompki klasyczne z pauzą",
+    titlePl: "Pompka z pauzą przy podłożu",
     altPl:
       "Animacja techniki: Pompka z pauzą przy podłożu w pawilonie Forma i Światło",
     poseKey: "pushup",
-    slugs: ["pompki-klasyczne", "pushup-pause"],
-    nameKeywords: ["pompki klasyczne", "pompka z pauzą"],
+    slugs: ["pompka-z-pauza"],
   },
   {
     id: "db-bench",
@@ -58,8 +63,7 @@ const MEDIA_ENTRIES: readonly ExerciseMediaEntry[] = [
     altPl:
       "Animacja techniki: Wyciskanie hantli na ławce poziomej w pawilonie Forma i Światło",
     poseKey: "chest-press",
-    slugs: ["wyciskanie-hantli-lawka", "db-bench"],
-    nameKeywords: ["wyciskanie hantli na ławce"],
+    slugs: ["wyciskanie-hantli-lawka"],
   },
   {
     id: "bb-squat",
@@ -69,8 +73,7 @@ const MEDIA_ENTRIES: readonly ExerciseMediaEntry[] = [
     altPl:
       "Animacja techniki: Przysiad ze sztangą na plecach w pawilonie Forma i Światło",
     poseKey: "squat",
-    slugs: ["bb-squat", "przysiad-ze-sztanga"],
-    nameKeywords: ["przysiad ze sztangą", "barbell squat"],
+    slugs: ["przysiad-ze-sztanga"],
   },
   {
     id: "plank-hold",
@@ -78,21 +81,19 @@ const MEDIA_ENTRIES: readonly ExerciseMediaEntry[] = [
     posterSrc: "/assets/generated/05-breathing-plank-woman-keyframe.jpg",
     titlePl: "Deska (Plank) na przedramionach",
     altPl:
-      "Animacja techniki: Deska oddechowa z napięciem brzucha w pawilonie Forma i Światło",
+      "Animacja techniki: Deska (Plank) na przedramionach w pawilonie Forma i Światło",
     poseKey: "plank",
-    slugs: ["deska-plank", "plank-hold"],
-    nameKeywords: ["deska", "plank"],
+    slugs: ["deska-plank"],
   },
   {
     id: "ohp-db",
     videoSrc: "/assets/generated/ohp-db-flow-opt.mp4",
     posterSrc: "/assets/generated/06-ohp-db-woman-keyframe.jpg",
-    titlePl: "Wyciskanie hantli nad głowę",
+    titlePl: "Wyciskanie hantli nad głowę stojąc",
     altPl:
-      "Animacja techniki: Wyciskanie hantli nad głowę w pawilonie Forma i Światło",
+      "Animacja techniki: Wyciskanie hantli nad głowę stojąc w pawilonie Forma i Światło",
     poseKey: "overhead-press",
-    slugs: ["wyciskanie-hantli-nad-glowe", "ohp-db"],
-    nameKeywords: ["wyciskanie hantli nad głowę", "nad głowę"],
+    slugs: ["wyciskanie-hantli-nad-glowe-stojac"],
   },
   {
     id: "db-row",
@@ -100,10 +101,9 @@ const MEDIA_ENTRIES: readonly ExerciseMediaEntry[] = [
     posterSrc: "/assets/generated/07-db-row-woman-keyframe.jpg",
     titlePl: "Wiosłowanie hantlem w oparciu o ławkę",
     altPl:
-      "Animacja techniki: Wiosłowanie hantlem w opadzie w pawilonie Forma i Światło",
+      "Animacja techniki: Wiosłowanie hantlem w oparciu o ławkę w pawilonie Forma i Światło",
     poseKey: "row",
-    slugs: ["wioslowanie-hantlem-opad", "db-row"],
-    nameKeywords: ["wiosłowanie hantlem"],
+    slugs: ["wioslowanie-hantlem-opad"],
   },
   {
     id: "cable-row",
@@ -111,10 +111,9 @@ const MEDIA_ENTRIES: readonly ExerciseMediaEntry[] = [
     posterSrc: "/assets/generated/08-cable-row-woman-keyframe.jpg",
     titlePl: "Przyciąganie linki wyciągu dolnego do brzucha",
     altPl:
-      "Animacja techniki: Przyciąganie linki wyciągu dolnego w pawilonie Forma i Światło",
+      "Animacja techniki: Przyciąganie linki wyciągu dolnego do brzucha w pawilonie Forma i Światło",
     poseKey: "row",
-    slugs: ["wioslowanie-wyciag-dolny", "cable-row"],
-    nameKeywords: ["wyciągu dolnego", "linki wyciągu dolnego"],
+    slugs: ["wioslowanie-wyciag-dolny"],
   },
 ];
 
@@ -130,18 +129,10 @@ const SLUG_LOOKUP: ReadonlyMap<string, ExerciseMediaEntry> = new Map(
   )
 );
 
-const POSE_FALLBACK_LOOKUP: Readonly<Record<string, ExerciseMediaEntry>> = {
-  squat: EXERCISE_MEDIA_MAP["goblet-squat"]!,
-  pushup: EXERCISE_MEDIA_MAP["pushup-pause"]!,
-  "chest-press": EXERCISE_MEDIA_MAP["db-bench"]!,
-  plank: EXERCISE_MEDIA_MAP["plank-hold"]!,
-  "overhead-press": EXERCISE_MEDIA_MAP["ohp-db"]!,
-  row: EXERCISE_MEDIA_MAP["db-row"]!,
-};
-
 /**
- * Resolves a local compressed demonstration loop and poster image for an exercise.
- * Priority: exact slug match -> Polish name keyword match -> svgPoseKey fallback.
+ * Resolves a local compressed demonstration loop and poster image strictly by exact
+ * canonical exercise slug. Returns null for exercises without a dedicated animation
+ * so they cleanly render their architectural Modulor SVG illustration.
  */
 export function resolveExerciseMedia(input: {
   slug?: string | null;
@@ -149,32 +140,10 @@ export function resolveExerciseMedia(input: {
   svgPoseKey?: string | null;
 }): ExerciseMediaEntry | null {
   const normalizedSlug = input.slug?.trim().toLowerCase();
-  if (normalizedSlug) {
-    const bySlug = SLUG_LOOKUP.get(normalizedSlug);
-    if (bySlug) {
-      return bySlug;
-    }
+  if (!normalizedSlug) {
+    return null;
   }
-
-  const normalizedName = input.namePl?.trim().toLowerCase();
-  if (normalizedName) {
-    const byName = MEDIA_ENTRIES.find((entry) =>
-      entry.nameKeywords.some((kw) => normalizedName.includes(kw))
-    );
-    if (byName) {
-      return byName;
-    }
-  }
-
-  const normalizedPose = input.svgPoseKey?.trim().toLowerCase();
-  if (normalizedPose) {
-    const byPose = POSE_FALLBACK_LOOKUP[normalizedPose];
-    if (byPose) {
-      return byPose;
-    }
-  }
-
-  return null;
+  return SLUG_LOOKUP.get(normalizedSlug) ?? null;
 }
 
 /**

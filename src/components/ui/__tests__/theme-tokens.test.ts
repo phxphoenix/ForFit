@@ -24,6 +24,7 @@ import {
   resolveExerciseMedia,
 } from "@/components/ui/exercise-media-manifest";
 import { BRAND_HEX, FOCUS_RING_CLASS } from "@/components/ui/theme-constants";
+import { SYSTEM_EXERCISES } from "@/db/seed";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -95,16 +96,73 @@ describe("Forma i Światło design tokens, media manifest & primitives (S1)", ()
       resolveExerciseMedia({ slug: "wioslowanie-wyciag-dolny" })?.videoSrc
     ).toBe("/assets/generated/cable-row-flow-opt.mp4");
     expect(
-      resolveExerciseMedia({ slug: "unknown-slug", svgPoseKey: "squat" })
+      resolveExerciseMedia({ slug: "pompka-z-pauza" })?.videoSrc
+    ).toBe("/assets/generated/pushup-pause-flow-opt.mp4");
+    expect(
+      resolveExerciseMedia({ slug: "przysiad-ze-sztanga" })?.videoSrc
+    ).toBe("/assets/generated/bb-squat-flow-opt.mp4");
+    expect(
+      resolveExerciseMedia({ slug: "wyciskanie-hantli-nad-glowe-stojac" })
         ?.videoSrc
-    ).toBe("/assets/generated/goblet-squat-flow-opt.mp4");
+    ).toBe("/assets/generated/ohp-db-flow-opt.mp4");
+
+    // Strict 1:1 mapping invariant: NO svgPoseKey or fuzzy name fallbacks!
+    expect(
+      resolveExerciseMedia({ slug: "unknown-slug", svgPoseKey: "squat" })
+    ).toBeNull();
     expect(
       resolveExerciseMedia({
         slug: "unknown-slug",
         namePl: "Deska (Plank) na przedramionach",
-      })?.videoSrc
-    ).toBe("/assets/generated/plank-hold-flow-opt.mp4");
+      })
+    ).toBeNull();
     expect(resolveExerciseMedia({ slug: "non-existent" })).toBeNull();
+
+    // Unrelated exercises MUST NOT inherit animations from other exercises
+    for (const unmappedSlug of [
+      "pompki-klasyczne",
+      "pompki-pike",
+      "wyciskanie-hantli-nad-glowe",
+      "wyciskanie-barki-maszyna",
+      "wyciskanie-wyciag-jednoracz",
+      "wyciskanie-maszyna-siedzac",
+      "wyciskanie-brama-linki",
+      "wypychanie-nog-suwnica",
+      "prostowanie-nog-maszyna",
+      "przysiad-wyciag-dolny",
+      "przysiad-klasyczny-ciezar-ciala",
+      "wioslowanie-maszyna-siedzac",
+      "wioslowanie-australijskie",
+      "spiecia-brzucha-maszyna",
+      "allahy-brzuch-wyciag",
+    ]) {
+      expect(
+        resolveExerciseMedia({ slug: unmappedSlug }),
+        `Exercise "${unmappedSlug}" must NOT inherit a mismatched animation`
+      ).toBeNull();
+    }
+
+    // Every one of the 8 produced animations matches EXACTLY 1 exercise in SYSTEM_EXERCISES
+    const matchedByVideo = new Map<string, string[]>();
+    for (const ex of SYSTEM_EXERCISES) {
+      const m = resolveExerciseMedia({
+        slug: ex.slug,
+        namePl: ex.namePl,
+        svgPoseKey: ex.svgPoseKey,
+      });
+      if (m) {
+        const list = matchedByVideo.get(m.videoSrc) ?? [];
+        list.push(ex.slug);
+        matchedByVideo.set(m.videoSrc, list);
+      }
+    }
+    expect(matchedByVideo.size).toBe(8);
+    for (const [videoSrc, slugs] of matchedByVideo.entries()) {
+      expect(
+        slugs,
+        `Video ${videoSrc} must bind strictly 1:1 to one system exercise`
+      ).toHaveLength(1);
+    }
   });
 
   it("declares Light/Dark OKLCH tokens, hex fallbacks, strangler-fig aliases, @theme v2 tokens, grain, and reduced-motion in globals.css", () => {
