@@ -5,6 +5,15 @@ All notable changes to ForFit will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-25
+
+### Added
+- **Missing Mockup Exercises in System Catalog (`src/db/seed.ts`)**: Added `Pompka z pauzą przy podłożu` (`pompka-z-pauza`), `Przysiad ze sztangą na plecach` (`przysiad-ze-sztanga`), and `Wyciskanie hantli nad głowę stojąc` (`wyciskanie-hantli-nad-glowe-stojac`) to `SYSTEM_EXERCISES` (idempotently seeded on startup with full Polish cues and Quick Swap coverage).
+
+### Fixed
+- **Strict 1:1 Exercise Animation Mapping (`src/components/ui/exercise-media-manifest.ts`)**: Removed generic `svgPoseKey` fallback and fuzzy `nameKeywords` matching from `resolveExerciseMedia()` so each of the 8 produced HD Flow loops binds strictly 1:1 to its exact canonical exercise slug. Unmapped exercises (`Pompki klasyczne`, `Pompki w skłonie (Pike)`, `Wyciskanie hantli nad głowę siedząc`, machines, cables, etc.) now cleanly fall back to their Modulor SVG illustration until dedicated animations are produced.
+- **Catalog Mapping Regression Guard (`src/components/ui/__tests__/theme-tokens.test.ts`)**: Added automated tests verifying all 8 animations match strictly 1:1 against `SYSTEM_EXERCISES` and unrelated exercises return `null`.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added
