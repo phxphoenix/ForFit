@@ -55,7 +55,11 @@ describe("Forma i Światło design tokens, media manifest & primitives (S1)", ()
   it("ensures every declared generated asset and optimized video exists on disk with zero uncompressed originals", () => {
     const publicDir = path.resolve(process.cwd(), "public");
     const generatedDir = path.join(publicDir, "assets", "generated");
-    const diskFiles = fs.readdirSync(generatedDir);
+    const exercisesDir = path.join(publicDir, "assets", "exercises");
+    const diskFiles = [
+      ...fs.readdirSync(generatedDir),
+      ...(fs.existsSync(exercisesDir) ? fs.readdirSync(exercisesDir) : []),
+    ];
 
     // Zero uncompressed *-flow.mp4 or .gif originals allowed in public/
     const uncompressed = diskFiles.filter(
@@ -72,13 +76,17 @@ describe("Forma i Światło design tokens, media manifest & primitives (S1)", ()
     }
 
     const mediaValues = Object.values(EXERCISE_MEDIA_MAP);
-    expect(mediaValues.length).toBeGreaterThanOrEqual(8);
+    expect(mediaValues.length).toBe(28);
     const uniqueVideos = new Set(mediaValues.map((m) => m.videoSrc));
-    expect(uniqueVideos.size).toBe(8);
+    expect(uniqueVideos.size).toBe(28);
 
     for (const entry of mediaValues) {
-      expect(entry.videoSrc).toMatch(/^\/assets\/generated\/.+-flow-opt\.mp4$/);
-      expect(entry.posterSrc).toMatch(/^\/assets\/generated\/.+\.jpg$/);
+      expect(entry.videoSrc).toMatch(
+        /^\/assets\/(generated|exercises)\/.+-flow-opt\.mp4$/
+      );
+      expect(entry.posterSrc).toMatch(
+        /^\/assets\/(generated|exercises)\/.+\.jpg$/
+      );
       expect(
         fs.existsSync(path.join(publicDir, entry.videoSrc.replace(/^\//, ""))),
         `Missing video: ${entry.videoSrc}`
@@ -105,6 +113,15 @@ describe("Forma i Światło design tokens, media manifest & primitives (S1)", ()
       resolveExerciseMedia({ slug: "wyciskanie-hantli-nad-glowe-stojac" })
         ?.videoSrc
     ).toBe("/assets/generated/ohp-db-flow-opt.mp4");
+    expect(
+      resolveExerciseMedia({ slug: "wyciskanie-maszyna-siedzac" })?.videoSrc
+    ).toBe("/assets/exercises/09-wyciskanie-maszyna-siedzac-flow-opt.mp4");
+    expect(
+      resolveExerciseMedia({ slug: "podciaganie-nachwytem" })?.videoSrc
+    ).toBe("/assets/exercises/23-podciaganie-nachwytem-flow-opt.mp4");
+    expect(
+      resolveExerciseMedia({ slug: "przysiad-wyciag-dolny" })?.videoSrc
+    ).toBe("/assets/exercises/28-przysiad-wyciag-dolny-flow-opt.mp4");
 
     // Strict 1:1 mapping invariant: NO svgPoseKey or fuzzy name fallbacks!
     expect(
@@ -120,21 +137,20 @@ describe("Forma i Światło design tokens, media manifest & primitives (S1)", ()
 
     // Unrelated exercises MUST NOT inherit animations from other exercises
     for (const unmappedSlug of [
-      "pompki-klasyczne",
-      "pompki-pike",
-      "wyciskanie-hantli-nad-glowe",
-      "wyciskanie-barki-maszyna",
-      "wyciskanie-wyciag-jednoracz",
-      "wyciskanie-maszyna-siedzac",
-      "wyciskanie-brama-linki",
-      "wypychanie-nog-suwnica",
-      "prostowanie-nog-maszyna",
-      "przysiad-wyciag-dolny",
       "przysiad-klasyczny-ciezar-ciala",
-      "wioslowanie-maszyna-siedzac",
-      "wioslowanie-australijskie",
+      "uginanie-nog-maszyna",
+      "rumunski-martwy-ciag-hantle",
+      "hip-thrust-sztanga",
+      "przeciaganie-linki-miedzy-nogami",
+      "mostek-biodrowy",
+      "uginanie-ramion-modlitewnik-maszyna",
+      "uginanie-ramion-hantle",
+      "uginanie-ramion-wyciag",
+      "prostowanie-ramion-wyciag-gorny",
       "spiecia-brzucha-maszyna",
       "allahy-brzuch-wyciag",
+      "dead-bug-mata",
+      "koci-grzbiet",
     ]) {
       expect(
         resolveExerciseMedia({ slug: unmappedSlug }),
@@ -142,7 +158,7 @@ describe("Forma i Światło design tokens, media manifest & primitives (S1)", ()
       ).toBeNull();
     }
 
-    // Every one of the 8 produced animations matches EXACTLY 1 exercise in SYSTEM_EXERCISES
+    // Every one of the 28 produced animations matches EXACTLY 1 exercise in SYSTEM_EXERCISES
     const matchedByVideo = new Map<string, string[]>();
     for (const ex of SYSTEM_EXERCISES) {
       const m = resolveExerciseMedia({
@@ -156,7 +172,7 @@ describe("Forma i Światło design tokens, media manifest & primitives (S1)", ()
         matchedByVideo.set(m.videoSrc, list);
       }
     }
-    expect(matchedByVideo.size).toBe(8);
+    expect(matchedByVideo.size).toBe(28);
     for (const [videoSrc, slugs] of matchedByVideo.entries()) {
       expect(
         slugs,
