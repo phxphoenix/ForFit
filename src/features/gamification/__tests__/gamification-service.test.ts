@@ -346,4 +346,66 @@ describe("Gamification Service (S8 - Recovery-Aware Rhythm, Streaks, Badges & Ch
     expect(overviewB.state.totalSessionsCompleted).toBe(0);
     expect(overviewB.badges.every((b) => !b.earned)).toBe(true);
   });
+
+  it("localizes badges, weekly challenges, and short weekday labels when user locale is en while preserving Polish default", async () => {
+    await seedUser("u-en", "en@forfit.pl", 1);
+    await handle.db
+      .update(userSettings)
+      .set({ locale: "en" })
+      .where(eq(userSettings.userId, "u-en"));
+
+    await addSession("u-en", "2026-12-04", "RESCUE");
+    const now = new Date("2026-12-04T15:00:00.000Z");
+
+    const enOverview = await getGamificationOverview(handle.db, "u-en", now);
+    expect(enOverview.weekDays.map((d) => d.dayLabelPl)).toEqual([
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+      "Sun",
+    ]);
+
+    const firstStepEn = enOverview.badges.find(
+      (b) => b.slug === "pierwszy-krok"
+    );
+    expect(firstStepEn?.titlePl).toBe("First Calm Step");
+    expect(firstStepEn?.descriptionPl).toBe(
+      "Completed your first training or rescue session in ForFit."
+    );
+
+    const rhythmChallengeEn = enOverview.challenges.find(
+      (c) => c.challengeSlug === "tygodniowy-rytm"
+    );
+    expect(rhythmChallengeEn?.titlePl).toBe("Calm weekly rhythm");
+    expect(rhythmChallengeEn?.descriptionPl).toBe(
+      "Complete 1 training or rescue session this week."
+    );
+
+    // Explicit localeOverride back to "pl" restores Polish without modifying DB
+    const plOverview = await getGamificationOverview(
+      handle.db,
+      "u-en",
+      now,
+      "pl"
+    );
+    expect(plOverview.weekDays.map((d) => d.dayLabelPl)).toEqual([
+      "Pn",
+      "Wt",
+      "Śr",
+      "Cz",
+      "Pt",
+      "So",
+      "Nd",
+    ]);
+    expect(
+      plOverview.badges.find((b) => b.slug === "pierwszy-krok")?.titlePl
+    ).toBe("Pierwszy spokojny krok");
+    expect(
+      plOverview.challenges.find((c) => c.challengeSlug === "tygodniowy-rytm")
+        ?.titlePl
+    ).toBe("Spokojny rytm tygodnia");
+  });
 });

@@ -21,6 +21,12 @@ import {
   isValidIsoDateString,
   shiftLocalDateDays,
 } from "@/lib/dates";
+import {
+  getDayShortLabel,
+  localizeBadge,
+  localizeWeeklyChallenge,
+} from "@/lib/i18n/catalog";
+import { parseLocale, type Locale } from "@/lib/i18n/config";
 import type {
   BadgeDto,
   GamificationOverviewDto,
@@ -32,8 +38,6 @@ import type {
 export type DbExecutor =
   | AppDb
   | BaseSQLiteDatabase<"async", ResultSet, typeof schema>;
-
-const DAY_LABELS_PL = ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"] as const;
 
 function getIsoWeekFromLocalDate(localDate: string): string | null {
   if (!isValidIsoDateString(localDate)) {
@@ -417,17 +421,19 @@ export async function evaluateGamificationForUser(
 }
 
 /**
- * Evaluates and returns the complete Polish gamification overview for a user.
+ * Evaluates and returns the localized gamification overview for a user.
  */
 export async function getGamificationOverview(
   db: DbExecutor,
   userId: string,
-  now: Date = new Date()
+  now: Date = new Date(),
+  localeOverride?: Locale
 ): Promise<GamificationOverviewDto> {
   const state = await evaluateGamificationForUser(db, userId, now);
 
   const [settingsRow] = await db
     .select({
+      locale: userSettings.locale,
       targetSessionsPerWeek: userSettings.targetSessionsPerWeek,
       timezone: userSettings.timezone,
     })
@@ -435,6 +441,7 @@ export async function getGamificationOverview(
     .where(eq(userSettings.userId, userId))
     .limit(1);
 
+  const locale = parseLocale(localeOverride ?? settingsRow?.locale);
   const targetSessionsPerWeek = clampTargetSessions(
     settingsRow?.targetSessionsPerWeek
   );
@@ -479,30 +486,38 @@ export async function getGamificationOverview(
 
   const badgeDtos: BadgeDto[] = allBadges.map((badge) => {
     const awardedAt = earnedMap.get(badge.id) ?? null;
-    return {
-      id: badge.id,
-      slug: badge.slug,
-      titlePl: badge.titlePl,
-      descriptionPl: badge.descriptionPl,
-      iconKey: badge.iconKey,
-      earned: awardedAt !== null,
-      awardedAt,
-    };
+    return localizeBadge(
+      {
+        id: badge.id,
+        slug: badge.slug,
+        titlePl: badge.titlePl,
+        descriptionPl: badge.descriptionPl,
+        iconKey: badge.iconKey,
+        earned: awardedAt !== null,
+        awardedAt,
+      },
+      locale
+    );
   });
 
   // Sort earned badges first, preserving deterministic order
   badgeDtos.sort((a, b) => Number(b.earned) - Number(a.earned));
 
-  const challengeDtos: WeeklyChallengeDto[] = challengeRows.map((row) => ({
-    id: row.id,
-    isoWeek: row.isoWeek,
-    challengeSlug: row.challengeSlug,
-    titlePl: row.titlePl,
-    descriptionPl: row.descriptionPl,
-    targetCount: row.targetCount,
-    currentCount: row.currentCount,
-    completedAt: row.completedAt,
-  }));
+  const challengeDtos: WeeklyChallengeDto[] = challengeRows.map((row) =>
+    localizeWeeklyChallenge(
+      {
+        id: row.id,
+        isoWeek: row.isoWeek,
+        challengeSlug: row.challengeSlug,
+        titlePl: row.titlePl,
+        descriptionPl: row.descriptionPl,
+        targetCount: row.targetCount,
+        currentCount: row.currentCount,
+        completedAt: row.completedAt,
+      },
+      locale
+    )
+  );
 
   const todayLocal = getLocalDateString(now, timezone);
   const todayDow = getDayOfWeekMonZero(now, timezone);
@@ -515,7 +530,7 @@ export async function getGamificationOverview(
     weekDays.push({
       date: dateStr,
       dayOfWeek: i,
-      dayLabelPl: DAY_LABELS_PL[i] ?? "",
+      dayLabelPl: getDayShortLabel(i, locale),
       hasStandardSession: dayMatches.some((s) => s.sessionType === "STANDARD"),
       hasRescueSession: dayMatches.some((s) => s.sessionType === "RESCUE"),
       isToday: dateStr === todayLocal,

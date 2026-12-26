@@ -27,12 +27,15 @@ import {
   GENERATED_ASSETS,
 } from "@/components/ui/theme-constants";
 import type { DailyNutritionSummaryDto } from "@/features/nutrition/contracts";
-import { RESCUE_ENERGY_LABELS_PL } from "@/features/rescue/contracts";
-import {
-  DAY_TYPE_LABELS_PL,
-  type WeeklyScheduleDto,
-} from "@/features/schedule/contracts";
+import type { WeeklyScheduleDto } from "@/features/schedule/contracts";
 import type { TodayDashboardDto } from "@/features/today/contracts";
+import { formatIsoDate, useLocale } from "@/lib/i18n";
+import {
+  getDayName,
+  getDayTypeLabel,
+  getRescueEnergyLabel,
+} from "@/lib/i18n/catalog";
+import { getTodayMessages } from "@/lib/i18n/messages/today";
 
 type TodayClientProps = {
   initialDashboard: TodayDashboardDto;
@@ -53,48 +56,26 @@ const MONOLITH_MEDIA: Record<
   MonolithRole,
   {
     readonly src: string;
-    readonly labelPl: string;
     readonly barClass: string;
   }
 > = {
   done: {
     src: GENERATED_ASSETS.monolithDone,
-    labelPl: "Ukończony",
     barClass: "bg-status-ok",
   },
   strength: {
     src: GENERATED_ASSETS.monolithStrength,
-    labelPl: "Filar Siły",
     barClass: "bg-primary",
   },
   recovery: {
     src: GENERATED_ASSETS.monolithRecovery,
-    labelPl: "Regeneracja",
     barClass: "bg-terracotta",
   },
   rest: {
     src: GENERATED_ASSETS.monolithRest,
-    labelPl: "Cisza",
     barClass: "bg-brass",
   },
 };
-
-function formatTodayDatePl(isoDate: string): string {
-  try {
-    const parts = isoDate.split("-").map(Number);
-    const dt = new Date(
-      Date.UTC(parts[0] ?? 2026, (parts[1] ?? 1) - 1, parts[2] ?? 1)
-    );
-    return new Intl.DateTimeFormat("pl-PL", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      timeZone: "UTC",
-    }).format(dt);
-  } catch {
-    return isoDate;
-  }
-}
 
 function resolveMonolithRole(
   day: TodayDashboardDto["gamification"]["weekDays"][number],
@@ -125,6 +106,8 @@ function resolveMonolithRole(
 
 export function TodayClient({ initialDashboard }: TodayClientProps) {
   const router = useRouter();
+  const { locale } = useLocale();
+  const t = getTodayMessages(locale);
 
   const [override, setOverride] = useState<{
     sourceSnapshot: TodayDashboardDto;
@@ -161,10 +144,10 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
 
   const todayFocusTitle =
     todaySchedule.dayType === "TRAINING"
-      ? (todaySchedule.templateNamePl ?? "Zaplanowany trening")
+      ? (todaySchedule.templateNamePl ?? t.hero.focusTrainingFallback)
       : todaySchedule.dayType === "RECOVERY"
-        ? "Spokojna regeneracja i mobilność"
-        : "Dzień pełnego odpoczynku";
+        ? t.hero.focusRecovery
+        : t.hero.focusRest;
 
   async function handleQuickReschedule(toDay: number) {
     if (isRescheduling) return;
@@ -188,9 +171,7 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
 
       if (!res.ok || !body.ok) {
         const failure = body as ApiFailureShape;
-        setErrorMessage(
-          failure.message ?? "Nie udało się przesunąć dzisiejszego treningu."
-        );
+        setErrorMessage(failure.message ?? t.feedback.rescheduleError);
         return;
       }
 
@@ -200,6 +181,9 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
       const targetDay = body.data.schedule.entries.find(
         (e) => e.dayOfWeek === toDay
       );
+      const localizedTargetDay = targetDay
+        ? getDayName(targetDay.dayOfWeek, locale) || targetDay.dayLabelPl
+        : getDayName(toDay, locale);
 
       setOverride({
         sourceSnapshot: initialDashboard,
@@ -215,12 +199,10 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
         },
       });
       setShowReschedulePicker(false);
-      setStatusMessage(
-        `Przeniesiono trening na dzień ${targetDay?.dayLabelPl ?? ""} bez żadnej kary.`
-      );
+      setStatusMessage(t.feedback.rescheduleSuccess(localizedTargetDay));
       router.refresh();
     } catch {
-      setErrorMessage("Brak połączenia z serwerem. Spróbuj ponownie.");
+      setErrorMessage(t.feedback.networkError);
     } finally {
       setIsRescheduling(false);
     }
@@ -244,9 +226,7 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
       const body = (await res.json()) as ApiEnvelope<DailyNutritionSummaryDto>;
       if (!res.ok || !body.ok) {
         const failure = body as ApiFailureShape;
-        setErrorMessage(
-          failure.message ?? "Nie udało się zapisać nawodnienia."
-        );
+        setErrorMessage(failure.message ?? t.feedback.waterError);
         return;
       }
 
@@ -257,9 +237,9 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
           nutritionSummary: body.data,
         },
       });
-      setStatusMessage(`Dodano +${amountMl} ml wody.`);
+      setStatusMessage(t.nutrition.waterAdded(amountMl));
     } catch {
-      setErrorMessage("Brak połączenia z serwerem. Spróbuj ponownie.");
+      setErrorMessage(t.feedback.networkError);
     } finally {
       setIsAddingWater(false);
     }
@@ -327,7 +307,7 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
       >
         <img
           src={GENERATED_ASSETS.chamberDzisiaj}
-          alt="Sklepiony łuk pawilonu z jasnego tynku wapiennego, płaszczyzna terakoty, ściana pruskiego błękitu i basen bazaltowy"
+          alt={t.hero.imgAlt}
           className="absolute inset-0 h-full w-full object-cover object-[62%_center]"
         />
 
@@ -335,13 +315,17 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
           <div className="flex max-w-[32rem] flex-col gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-terracotta tabular-nums">
-                {formatTodayDatePl(dashboard.localDate)} ·{" "}
-                {gamification.currentIsoWeek}
+                {formatIsoDate(dashboard.localDate, locale, {
+                  weekday: "long",
+                  day: "numeric",
+                  month: "long",
+                })}{" "}
+                · {gamification.currentIsoWeek}
               </p>
               {todaySchedule.hasCompletedSessionToday ? (
                 <EditorialBadge tone="ok">
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Ukończono dziś
+                  {t.hero.completedTodayBadge}
                 </EditorialBadge>
               ) : null}
             </div>
@@ -363,7 +347,7 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                 <span className="inline-flex items-center gap-1.5">
                   <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
                   {todaySchedule.dayLabelPl} ·{" "}
-                  {DAY_TYPE_LABELS_PL[todaySchedule.dayType]}
+                  {getDayTypeLabel(todaySchedule.dayType, locale)}
                 </span>
                 {!todaySchedule.hasCompletedSessionToday &&
                 todaySchedule.dayType === "TRAINING" ? (
@@ -387,8 +371,8 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
               <EditorialLinkButton href={quickStartHref} variant="primary">
                 <Play className="h-4 w-4" aria-hidden="true" />
                 {todaySchedule.dayType === "TRAINING"
-                  ? "Rozpocznij trening"
-                  : "Przejdź do treningu"}
+                  ? t.hero.startWorkout
+                  : t.hero.goToWorkout}
               </EditorialLinkButton>
 
               {todaySchedule.dayType === "TRAINING" &&
@@ -400,11 +384,11 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                   aria-expanded={showReschedulePicker}
                 >
                   <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
-                  Przesuń trening
+                  {t.hero.reschedule}
                 </ActionButton>
               ) : (
                 <EditorialLinkButton href="/plan" variant="secondary">
-                  Plan tygodnia
+                  {t.hero.weekPlan}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </EditorialLinkButton>
               )}
@@ -414,7 +398,7 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
             todaySchedule.rescheduleTargets.length > 0 ? (
               <div className="max-w-[34rem] rounded-[var(--ui-radius-sm)] border border-brass bg-surface/95 p-4 shadow-[var(--ui-shadow-sm)]">
                 <p className="text-xs font-semibold text-ink">
-                  Wybierz inny dzień w tym tygodniu — bez żadnej utraty serii:
+                  {t.hero.reschedulePrompt}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {todaySchedule.rescheduleTargets.map((target) => (
@@ -426,7 +410,10 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                         void handleQuickReschedule(target.dayOfWeek)
                       }
                     >
-                      {target.dayLabelPl} ({DAY_TYPE_LABELS_PL[target.dayType]})
+                      {t.hero.rescheduleTarget(
+                        target.dayLabelPl,
+                        getDayTypeLabel(target.dayType, locale)
+                      )}
                     </ActionButton>
                   ))}
                 </div>
@@ -449,7 +436,7 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
             <section aria-labelledby="today-rhythm-heading">
               <img
                 src={GENERATED_ASSETS.colonnadeRhythm}
-                alt="Siedem filarów kolumnady trawertynowej rzucających równoległe cienie na ścianę terakotową"
+                alt={t.colonnade.imgAlt}
                 className="h-24 w-full border-b-2 border-brass object-cover object-[center_42%]"
               />
 
@@ -457,28 +444,28 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div className="flex flex-col gap-1">
                     <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-terracotta">
-                      Kolumnada 7 filarów
+                      {t.colonnade.eyebrow}
                     </p>
                     <h2
                       id="today-rhythm-heading"
                       className="font-display text-xl font-bold tracking-[-0.02em] text-ink"
                     >
-                      Twój rytm tygodnia ·{" "}
+                      {t.colonnade.titlePrefix} ·{" "}
                       <span className="tabular-nums font-mono text-base font-semibold text-primary">
-                        {weeklyDone} / {weeklyTarget} sesje
+                        {t.colonnade.sessionsCount(weeklyDone, weeklyTarget)}
                       </span>
                     </h2>
                   </div>
 
                   <EditorialLinkButton href="/rytm" variant="secondary">
                     <Sparkles className="h-4 w-4" aria-hidden="true" />
-                    Rytm i odznaki
+                    {t.colonnade.rhythmAndBadges}
                   </EditorialLinkButton>
                 </div>
 
                 <div
                   role="progressbar"
-                  aria-label="Postęp rytmu w tym tygodniu"
+                  aria-label={t.colonnade.progressAriaLabel}
                   aria-valuemin={0}
                   aria-valuemax={weeklyTarget}
                   aria-valuenow={Math.min(weeklyDone, weeklyTarget)}
@@ -493,12 +480,13 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                 {/* 7 Monolith Pillars (Mon–Sun) */}
                 <div
                   role="group"
-                  aria-label="Siedem dni tygodnia"
+                  aria-label={t.colonnade.weekDaysAriaLabel}
                   className="grid grid-cols-7 gap-1.5 rounded-[var(--ui-radius-sm)] border border-hairline bg-surface-tinted p-2.5 sm:gap-2.5 sm:p-3.5"
                 >
                   {gamification.weekDays.map((day) => {
                     const role = resolveMonolithRole(day, todaySchedule);
                     const media = MONOLITH_MEDIA[role];
+                    const roleLabel = t.monolithRoles[role];
                     const isSelected = selectedDayOfWeek === day.dayOfWeek;
 
                     return (
@@ -506,7 +494,11 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                         key={day.date}
                         type="button"
                         aria-pressed={isSelected}
-                        aria-label={`${day.dayLabelPl}: ${media.labelPl}${day.isToday ? " (dzisiaj)" : ""}`}
+                        aria-label={t.colonnade.pillarAriaLabel(
+                          day.dayLabelPl,
+                          roleLabel,
+                          day.isToday
+                        )}
                         onClick={() => setSelectedDayOfWeek(day.dayOfWeek)}
                         className={`group flex min-h-11 cursor-pointer flex-col items-center gap-1.5 rounded-[var(--ui-radius-sm)] p-0.5 text-ink transition-transform hover:-translate-y-0.5 ${FOCUS_RING_CLASS}`}
                       >
@@ -561,36 +553,36 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                         aria-hidden="true"
                         className="h-2.5 w-2.5 rounded-[1px] bg-status-ok"
                       />
-                      Ukończony
+                      {t.monolithRoles.done}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <span
                         aria-hidden="true"
                         className="h-2.5 w-2.5 rounded-[1px] bg-primary"
                       />
-                      Filar Siły
+                      {t.monolithRoles.strength}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <span
                         aria-hidden="true"
                         className="h-2.5 w-2.5 rounded-[1px] bg-terracotta"
                       />
-                      Regeneracja
+                      {t.monolithRoles.recovery}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <span
                         aria-hidden="true"
                         className="h-2.5 w-2.5 rounded-[1px] border border-border-subtle bg-surface"
                       />
-                      Cisza
+                      {t.monolithRoles.rest}
                     </span>
                   </div>
 
                   {selectedDay ? (
                     <span className="font-mono text-xs font-medium text-ink tabular-nums">
                       {selectedDay.dayLabelPl}:{" "}
-                      {MONOLITH_MEDIA[selectedDayRole].labelPl}
-                      {selectedDay.isToday ? " · Dziś" : ""}
+                      {t.monolithRoles[selectedDayRole]}
+                      {selectedDay.isToday ? t.colonnade.todaySuffix : ""}
                     </span>
                   ) : null}
                 </div>
@@ -605,23 +597,22 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
           >
             <img
               src={GENERATED_ASSETS.sanctuaryRescue}
-              alt="Spokojne sanktuarium z ciemnego kobaltu, tafli wody i bursztynowej szczeliny świetlnej"
+              alt={t.rescue.imgAlt}
               className="absolute inset-0 h-full w-full object-cover object-right"
             />
             <div className="relative z-10 flex flex-col gap-4 bg-[linear-gradient(96deg,rgb(14_23_40/0.94)_0%,rgb(14_23_40/0.84)_58%,rgb(14_23_40/0.38)_100%)] p-5 text-monolith-fg sm:p-6">
               <div className="flex flex-col gap-1.5">
                 <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-monolith-brass">
-                  Nisza Ratunkowa · Komnata Oddechu
+                  {t.rescue.eyebrow}
                 </p>
                 <h2
                   id="today-rescue-heading"
                   className="font-display text-xl font-bold leading-snug tracking-[-0.02em] text-monolith-fg"
                 >
-                  Brak czasu lub energii? Sesja ratunkowa (10–15 min)
+                  {t.rescue.heading}
                 </h2>
                 <p className="max-w-[46ch] text-sm leading-relaxed text-monolith-muted">
-                  Spokojny zestaw bez sprzętu, który podtrzymuje Twój tygodniowy
-                  rytm i wycisza przypomnienia na dziś bez poczucia winy.
+                  {t.rescue.body}
                 </p>
               </div>
 
@@ -633,7 +624,7 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                     </p>
                     <span className="font-mono text-xs font-medium text-monolith-brass tabular-nums">
                       {featuredRescue.durationMinutes} min ·{" "}
-                      {RESCUE_ENERGY_LABELS_PL[featuredRescue.energyLevel]}
+                      {getRescueEnergyLabel(featuredRescue.energyLevel, locale)}
                     </span>
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-monolith-muted">
@@ -649,13 +640,16 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                       ? `/ratunkowe?slug=${encodeURIComponent(featuredRescue.slug)}`
                       : "/ratunkowe"
                   }
-                  aria-label="Uruchom sesję ratunkową"
+                  aria-label={t.rescue.launchAriaLabel}
                   className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--ui-radius-sm)] border-[1.5px] border-monolith-brass bg-monolith-deep/80 px-4 text-sm font-semibold text-monolith-fg transition-colors hover:bg-monolith-accent/25 ${FOCUS_RING_CLASS}`}
                 >
                   <HeartHandshake className="h-4 w-4" aria-hidden="true" />
                   {featuredRescue
-                    ? `Uruchom: ${featuredRescue.titlePl} (${featuredRescue.durationMinutes} min)`
-                    : "Wybierz sesję ratunkową"}
+                    ? t.rescue.launchWithTitle(
+                        featuredRescue.titlePl,
+                        featuredRescue.durationMinutes
+                      )
+                    : t.rescue.chooseFallback}
                 </Link>
 
                 {dashboard.rescueRoutines.length > 1
@@ -689,7 +683,7 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex flex-col gap-1">
                     <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-terracotta">
-                      Cysterna Wody · Scarpa
+                      {t.nutrition.eyebrow}
                     </p>
                     <h2
                       id="today-nutrition-heading"
@@ -699,12 +693,12 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                         className="h-5 w-5 text-primary"
                         aria-hidden="true"
                       />
-                      Nawodnienie i białko
+                      {t.nutrition.heading}
                     </h2>
                   </div>
 
                   <EditorialLinkButton href="/zywienie" variant="quiet">
-                    Dziennik
+                    {t.nutrition.journalLink}
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </EditorialLinkButton>
                 </div>
@@ -746,7 +740,7 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                       </span>
                       {waterPct >= 100 ? (
                         <EditorialBadge tone="ok">
-                          Cel osiągnięty
+                          {t.nutrition.goalReachedBadge}
                         </EditorialBadge>
                       ) : null}
                     </div>
@@ -774,7 +768,7 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                 <div className="flex flex-col gap-3">
                   <div
                     role="progressbar"
-                    aria-label="Nawodnienie dzisiaj"
+                    aria-label={t.nutrition.hydrationProgressAriaLabel}
                     aria-valuemin={0}
                     aria-valuemax={nutritionSummary.waterGoalMl}
                     aria-valuenow={Math.min(
@@ -792,7 +786,7 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                   <div className="rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas p-3">
                     <div className="flex items-baseline justify-between gap-2 tabular-nums">
                       <span className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-muted">
-                        Białko
+                        {t.nutrition.proteinLabel}
                       </span>
                       <span className="font-mono text-sm font-semibold text-ink">
                         {nutritionSummary.totals.proteinG} /{" "}
@@ -801,7 +795,7 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                     </div>
                     <div
                       role="progressbar"
-                      aria-label="Białko dzisiaj"
+                      aria-label={t.nutrition.proteinProgressAriaLabel}
                       aria-valuemin={0}
                       aria-valuemax={nutritionSummary.proteinGoalG}
                       aria-valuenow={Math.min(
@@ -848,13 +842,13 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
             >
               <div className="flex flex-col gap-0.5">
                 <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-terracotta">
-                  Biuro Rytmu
+                  {t.balance.eyebrow}
                 </p>
                 <h2
                   id="today-balance-heading"
                   className="font-display text-xl font-bold tracking-[-0.02em] text-ink"
                 >
-                  Dzisiejsza równowaga
+                  {t.balance.heading}
                 </h2>
               </div>
 
@@ -862,10 +856,10 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                 <div className="flex items-center justify-between gap-3 py-2.5">
                   <div>
                     <dt className="text-sm font-semibold text-ink">
-                      Ukończone sesje w tygodniu
+                      {t.balance.completedThisWeekTitle}
                     </dt>
                     <dd className="text-xs text-muted">
-                      Cisza i regeneracja też budują filar
+                      {t.balance.completedThisWeekHint}
                     </dd>
                   </div>
                   <dd className="font-mono text-base font-semibold text-primary tabular-nums">
@@ -876,24 +870,28 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                 <div className="flex items-center justify-between gap-3 py-2.5">
                   <div>
                     <dt className="text-sm font-semibold text-ink">
-                      Spokojna seria tygodniowa
+                      {t.balance.streakTitle}
                     </dt>
                     <dd className="text-xs text-muted tabular-nums">
-                      Najdłuższa: {gamification.state.longestWeeklyStreak} tyg.
+                      {t.balance.longestStreak(
+                        gamification.state.longestWeeklyStreak
+                      )}
                     </dd>
                   </div>
                   <dd className="font-mono text-base font-semibold text-ink tabular-nums">
-                    {gamification.state.weeklyStreakCount} tyg.
+                    {t.balance.weeksShort(gamification.state.weeklyStreakCount)}
                   </dd>
                 </div>
 
                 <div className="flex items-center justify-between gap-3 py-2.5">
                   <div>
                     <dt className="text-sm font-semibold text-ink">
-                      Łącznie ukończonych sesji
+                      {t.balance.totalCompletedTitle}
                     </dt>
                     <dd className="text-xs text-muted tabular-nums">
-                      W tym ratunkowe: {gamification.state.totalRescueSessions}
+                      {t.balance.includingRescue(
+                        gamification.state.totalRescueSessions
+                      )}
                     </dd>
                   </div>
                   <dd className="font-mono text-base font-semibold text-ink tabular-nums">
@@ -913,7 +911,7 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex flex-col gap-0.5">
                   <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-terracotta">
-                    Plany w pawilonie
+                    {t.templates.eyebrow}
                   </p>
                   <h2
                     id="today-templates-heading"
@@ -923,12 +921,12 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                       className="h-5 w-5 text-primary"
                       aria-hidden="true"
                     />
-                    Twoje plany treningowe
+                    {t.templates.heading}
                   </h2>
                 </div>
 
                 <EditorialLinkButton href="/trening" variant="quiet">
-                  Wszystkie
+                  {t.templates.allLink}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </EditorialLinkButton>
               </div>
@@ -936,12 +934,11 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
               {dashboard.activeTemplates.length === 0 ? (
                 <div className="flex flex-col gap-3 rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas p-4">
                   <p className="text-sm leading-relaxed text-muted">
-                    Komnata czeka na pierwszy ślad. Możesz rozpocząć pusty
-                    trening i dodawać ćwiczenia w trakcie.
+                    {t.templates.emptyBody}
                   </p>
                   <EditorialLinkButton href="/trening" variant="secondary">
                     <Dumbbell className="h-4 w-4" aria-hidden="true" />
-                    Otwórz dziennik treningu
+                    {t.templates.openLogger}
                   </EditorialLinkButton>
                 </div>
               ) : (
@@ -956,17 +953,20 @@ export function TodayClient({ initialDashboard }: TodayClientProps) {
                           {tpl.namePl}
                         </p>
                         <p className="mt-0.5 font-mono text-xs text-muted tabular-nums">
-                          ~{tpl.estimatedMinutes} min · {tpl.exerciseCount} ćw.
+                          {t.templates.meta(
+                            tpl.estimatedMinutes,
+                            tpl.exerciseCount
+                          )}
                         </p>
                       </div>
                       <EditorialLinkButton
                         href={`/trening?templateId=${encodeURIComponent(tpl.id)}`}
-                        aria-label={`Rozpocznij plan: ${tpl.namePl}`}
+                        aria-label={t.templates.startAriaLabel(tpl.namePl)}
                         variant="primary"
                         className="shrink-0 px-3.5 text-xs"
                       >
                         <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                        Start
+                        {t.templates.start}
                       </EditorialLinkButton>
                     </li>
                   ))}
