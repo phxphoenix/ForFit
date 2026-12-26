@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { GamificationClient } from "@/features/gamification/components/GamificationClient";
 import type { GamificationOverviewDto } from "@/features/gamification/contracts";
+import { LocaleProvider } from "@/lib/i18n";
 
 const SAMPLE_OVERVIEW: GamificationOverviewDto = {
   targetSessionsPerWeek: 3,
@@ -201,5 +202,65 @@ describe("GamificationClient UI (/rytm)", () => {
       expect(screen.getAllByText("3 / 3").length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText("3 tygodnie")).toBeTruthy();
     });
+  });
+
+  it("renders English headings, pluralized weeks, badges, challenges, and labels under LocaleProvider(en)", () => {
+    const enOverview: GamificationOverviewDto = {
+      ...SAMPLE_OVERVIEW,
+      weekDays: SAMPLE_OVERVIEW.weekDays.map((d, idx) => ({
+        ...d,
+        dayLabelPl: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][idx] ?? d.dayLabelPl,
+      })),
+      challenges: [
+        {
+          ...SAMPLE_OVERVIEW.challenges[0]!,
+          titlePl: "Calm weekly rhythm",
+          descriptionPl: "Complete 3 training or rescue sessions this week.",
+        },
+        {
+          ...SAMPLE_OVERVIEW.challenges[1]!,
+          titlePl: "Time for recovery",
+          descriptionPl: "Schedule at least one rest or mobility day.",
+        },
+      ],
+      badges: [
+        {
+          ...SAMPLE_OVERVIEW.badges[0]!,
+          titlePl: "First Calm Step",
+          descriptionPl:
+            "Completed your first training or rescue session in ForFit.",
+        },
+        {
+          ...SAMPLE_OVERVIEW.badges[1]!,
+          titlePl: "Week in Rhythm",
+          descriptionPl:
+            "Hit your weekly session goal while honoring a recovery day.",
+        },
+      ],
+    };
+
+    render(
+      <LocaleProvider initialLocale="en">
+        <GamificationClient initialOverview={enOverview} />
+      </LocaleProvider>
+    );
+
+    expect(
+      screen.getByRole("heading", { name: /Your rhythm & badges/i })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("region", { name: /This week's rhythm/i })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("region", { name: /Calm badges/i })
+    ).toBeTruthy();
+    expect(screen.getByText("2 weeks")).toBeTruthy();
+    expect(screen.getByText("Record: 4 weeks")).toBeTruthy();
+    expect(screen.getByText("1 session left to reach this week's rhythm.")).toBeTruthy();
+    expect(screen.getByText("Calm weekly rhythm")).toBeTruthy();
+    expect(screen.getByText("Completed")).toBeTruthy();
+    expect(screen.getByText("First Calm Step")).toBeTruthy();
+    expect(screen.getByText("Ready to earn at your own pace")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Refresh rhythm/i })).toBeTruthy();
   });
 });

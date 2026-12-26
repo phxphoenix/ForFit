@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { CheckCircle2, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import type { GamificationOverviewDto } from "@/features/gamification/contracts";
+import { formatLocaleDate, useLocale } from "@/lib/i18n";
+import { getGamificationMessages } from "@/lib/i18n/messages/gamification";
 import {
   ActionButton,
   EditorialBadge,
@@ -104,31 +106,11 @@ function ScarpaSealEmblem({
   );
 }
 
-function formatPlDate(isoString: string): string {
-  try {
-    return new Intl.DateTimeFormat("pl-PL", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    }).format(new Date(isoString));
-  } catch {
-    return isoString.slice(0, 10);
-  }
-}
-
-function formatWeeksPl(count: number): string {
-  if (count === 1) return "1 tydzień";
-  const mod10 = count % 10;
-  const mod100 = count % 100;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
-    return `${count} tygodnie`;
-  }
-  return `${count} tygodni`;
-}
-
 export function GamificationClient({
   initialOverview,
 }: GamificationClientProps) {
+  const { locale } = useLocale();
+  const t = getGamificationMessages(locale);
   const [overview, setOverview] =
     useState<GamificationOverviewDto>(initialOverview);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -153,7 +135,20 @@ export function GamificationClient({
   );
   const goalReachedThisWeek =
     state.currentWeekSessions >= targetSessionsPerWeek;
+  const remainingSessions = targetSessionsPerWeek - state.currentWeekSessions;
   const earnedCount = badges.filter((b) => b.earned).length;
+
+  function formatBadgeDate(isoString: string): string {
+    try {
+      return formatLocaleDate(new Date(isoString), locale, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+    } catch {
+      return isoString.slice(0, 10);
+    }
+  }
 
   async function handleRefresh() {
     if (isRefreshing) return;
@@ -164,15 +159,13 @@ export function GamificationClient({
       const body = (await res.json()) as ApiResponseShape;
       if (!res.ok || !body.ok) {
         setErrorMessage(
-          !body.ok && body.message
-            ? body.message
-            : "Nie udało się odświeżyć podsumowania rytmu."
+          !body.ok && body.message ? body.message : t.feedback.refreshError
         );
         return;
       }
       setOverview(body.data);
     } catch {
-      setErrorMessage("Brak połączenia z serwerem. Spróbuj ponownie.");
+      setErrorMessage(t.feedback.networkError);
     } finally {
       setIsRefreshing(false);
     }
@@ -181,22 +174,22 @@ export function GamificationClient({
   return (
     <div className="flex flex-col gap-6 pb-8">
       <EditorialHeader
-        eyebrow="Artefakty Równowagi · Rytm Pawilonu"
-        title="Twój rytm i odznaki"
-        lead="Spokojna konsekwencja bez presji — liczy się rytm całego tygodnia."
+        eyebrow={t.header.eyebrow}
+        title={t.header.title}
+        lead={t.header.lead}
         action={
           <ActionButton
             variant="secondary"
             onClick={handleRefresh}
             disabled={isRefreshing}
-            aria-label="Odśwież rytm"
+            aria-label={t.header.refreshAriaLabel}
             className="min-w-11 px-3.5"
           >
             <RefreshCw
               className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
               aria-hidden="true"
             />
-            <span className="hidden sm:inline">Odśwież</span>
+            <span className="hidden sm:inline">{t.header.refreshLabel}</span>
           </ActionButton>
         }
       />
@@ -211,16 +204,16 @@ export function GamificationClient({
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-terracotta">
-                Telemetria tygodnia
+                {t.weekly.eyebrow}
               </p>
               <h2
                 id="rytm-weekly-heading"
                 className="font-display text-xl font-bold tracking-[-0.02em] text-ink"
               >
-                Rytm tego tygodnia
+                {t.weekly.heading}
               </h2>
               <p className="font-mono text-xs text-muted tabular-nums">
-                Tydzień ISO {currentIsoWeek}
+                {t.weekly.isoWeek(currentIsoWeek)}
               </p>
             </div>
             <p className="font-mono text-3xl font-semibold tracking-tight text-ink tabular-nums">
@@ -230,7 +223,7 @@ export function GamificationClient({
 
           <div
             role="progressbar"
-            aria-label="Postęp tygodniowego rytmu"
+            aria-label={t.weekly.progressAriaLabel}
             aria-valuemin={0}
             aria-valuemax={targetSessionsPerWeek}
             aria-valuenow={Math.min(
@@ -247,17 +240,13 @@ export function GamificationClient({
 
           <p className="mt-3 text-sm leading-relaxed text-ink">
             {goalReachedThisWeek
-              ? "Cel tygodnia został osiągnięty — czas na spokojną regenerację."
-              : `Zostało jeszcze ${targetSessionsPerWeek - state.currentWeekSessions} ${
-                  targetSessionsPerWeek - state.currentWeekSessions === 1
-                    ? "spotkanie"
-                    : "spotkania"
-                } z ruchem w tym tygodniu.`}
+              ? t.weekly.goalReached
+              : t.weekly.remaining(remainingSessions)}
           </p>
 
           {/* 7-day Monday-Sunday colonnade rhythm strip */}
           <div
-            aria-label="Aktywność w poszczególnych dniach tygodnia"
+            aria-label={t.weekly.daysAriaLabel}
             className="mt-4 grid grid-cols-7 gap-1.5 sm:gap-2"
           >
             {weekDays.map((day) => {
@@ -277,10 +266,10 @@ export function GamificationClient({
                   <span
                     aria-label={
                       day.hasStandardSession
-                        ? `${day.dayLabelPl}: ukończony trening`
+                        ? t.weekly.dayStandardDone(day.dayLabelPl)
                         : day.hasRescueSession
-                          ? `${day.dayLabelPl}: ukończona sesja ratunkowa`
-                          : `${day.dayLabelPl}: regeneracja lub dzień wolny`
+                          ? t.weekly.dayRescueDone(day.dayLabelPl)
+                          : t.weekly.dayRestOrFree(day.dayLabelPl)
                     }
                     className={`flex h-7 w-7 items-center justify-center rounded-[var(--ui-radius-sm)] font-mono text-xs font-semibold ${
                       day.hasStandardSession
@@ -304,20 +293,15 @@ export function GamificationClient({
               aria-hidden="true"
             />
             <ul className="flex flex-col gap-1 text-xs leading-relaxed text-muted">
+              <li>{t.weekly.ruleRest}</li>
               <li>
-                Dni odpoczynku i regeneracji nigdy nie przerywają Twojej serii.
-              </li>
-              <li>
-                10–15 minutowe{" "}
+                {t.weekly.ruleRescueBefore}
                 <strong className="font-semibold text-ink">
-                  Sesje ratunkowe
-                </strong>{" "}
-                wliczają się do celu tygodnia i chronią rytm w słabszy dzień.
+                  {t.weekly.ruleRescueStrong}
+                </strong>
+                {t.weekly.ruleRescueAfter}
               </li>
-              <li>
-                Pojedynczy opuszczony trening możesz bez stresu nadrobić w innym
-                dniu tego samego tygodnia.
-              </li>
+              <li>{t.weekly.ruleMissed}</li>
             </ul>
           </div>
         </EditorialSurface>
@@ -325,30 +309,30 @@ export function GamificationClient({
 
       {/* Streak & Lifetime Editorial Telemetry */}
       <section
-        aria-label="Podsumowanie serii i sesji"
+        aria-label={t.stats.sectionAriaLabel}
         className="grid grid-cols-1 gap-4 sm:grid-cols-2"
       >
         <EditorialSurface variant="slab" padding="md">
           <p className="font-mono text-xs font-medium uppercase tracking-[0.1em] text-muted">
-            Aktualna seria rytmu
+            {t.stats.currentStreakLabel}
           </p>
           <p className="mt-1.5 font-display text-3xl font-bold tracking-tight text-ink tabular-nums">
-            {formatWeeksPl(state.weeklyStreakCount)}
+            {t.stats.formatWeeks(state.weeklyStreakCount)}
           </p>
           <p className="mt-1 font-mono text-xs text-muted tabular-nums">
-            Rekord: {formatWeeksPl(state.longestWeeklyStreak)}
+            {t.stats.record(t.stats.formatWeeks(state.longestWeeklyStreak))}
           </p>
         </EditorialSurface>
 
         <EditorialSurface variant="slab" padding="md">
           <p className="font-mono text-xs font-medium uppercase tracking-[0.1em] text-muted">
-            Ukończone sesje
+            {t.stats.completedSessionsLabel}
           </p>
           <p className="mt-1.5 font-display text-3xl font-bold tracking-tight text-ink tabular-nums">
             {state.totalSessionsCompleted}
           </p>
           <p className="mt-1 font-mono text-xs text-muted tabular-nums">
-            W tym ratunkowe: {state.totalRescueSessions}
+            {t.stats.includingRescue(state.totalRescueSessions)}
           </p>
         </EditorialSurface>
       </section>
@@ -365,7 +349,7 @@ export function GamificationClient({
               id="rytm-challenges-heading"
               className="font-display text-xl font-bold tracking-[-0.02em] text-ink"
             >
-              Łagodne wyzwania tygodnia
+              {t.challenges.heading}
             </h2>
           </div>
 
@@ -399,7 +383,7 @@ export function GamificationClient({
                       className="shrink-0 tabular-nums"
                     >
                       {done
-                        ? "Ukończone"
+                        ? t.challenges.completedBadge
                         : `${challenge.currentCount} / ${challenge.targetCount}`}
                     </EditorialBadge>
                   </div>
@@ -424,13 +408,13 @@ export function GamificationClient({
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-hairline pb-4">
             <div>
               <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-terracotta">
-                Artefakty Równowagi
+                {t.badges.eyebrow}
               </p>
               <h2
                 id="rytm-badges-heading"
                 className="font-display text-xl font-bold tracking-[-0.02em] text-ink"
               >
-                Spokojne odznaki
+                {t.badges.heading}
               </h2>
             </div>
             <EditorialBadge tone="accent" className="tabular-nums">
@@ -443,11 +427,11 @@ export function GamificationClient({
             <figure className="relative flex min-h-[16rem] flex-col overflow-hidden rounded-[var(--ui-radius-sm)] border border-hairline bg-surface-tinted">
               <img
                 src={GENERATED_ASSETS.scarpaArtifacts}
-                alt="Rzeźba z trawertynu, szczotkowanego mosiądzu i kobaltowej kuli symbolizująca równowagę"
+                alt={t.badges.artifactsImgAlt}
                 className="h-full w-full flex-1 object-cover"
               />
               <figcaption className="border-t border-hairline bg-canvas px-3.5 py-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
-                Trawertyn · mosiądz · kobaltowa kula równowagi
+                {t.badges.artifactsCaption}
               </figcaption>
             </figure>
 
@@ -484,8 +468,8 @@ export function GamificationClient({
                   </div>
                   <p className="mt-auto border-t border-hairline pt-2 font-mono text-[11px] font-medium text-muted tabular-nums">
                     {badge.earned && badge.awardedAt
-                      ? `Zdobyta: ${formatPlDate(badge.awardedAt)}`
-                      : "Do zdobycia w swoim tempie"}
+                      ? t.badges.earnedDate(formatBadgeDate(badge.awardedAt))
+                      : t.badges.unearnedHint}
                   </p>
                 </li>
               ))}
@@ -497,10 +481,10 @@ export function GamificationClient({
       {/* Helpful actions */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <EditorialLinkButton href="/ratunkowe" variant="primary">
-          Sesja ratunkowa (10–15 min)
+          {t.actions.rescueCta}
         </EditorialLinkButton>
         <EditorialLinkButton href="/ustawienia" variant="secondary">
-          Cel tygodnia w ustawieniach
+          {t.actions.settingsCta}
         </EditorialLinkButton>
       </div>
     </div>

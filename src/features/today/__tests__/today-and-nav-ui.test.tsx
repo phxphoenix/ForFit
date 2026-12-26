@@ -6,6 +6,7 @@ import { BottomTabBar } from "@/components/nav/BottomTabBar";
 import { IosInstallBanner } from "@/components/nav/IosInstallBanner";
 import { TodayClient } from "@/features/today/components/TodayClient";
 import type { TodayDashboardDto } from "@/features/today/contracts";
+import { LocaleProvider } from "@/lib/i18n";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -415,5 +416,101 @@ describe("BottomTabBar, IosInstallBanner & TodayClient UI (S10)", () => {
     expect(
       screen.getByText(/Przeniesiono trening na dzień Sobota bez żadnej kary/i)
     ).toBeTruthy();
+  });
+
+  it("renders English Today dashboard copy, colonnade roles, Scarpa cistern, and reschedule confirmation under LocaleProvider(en)", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ok: true,
+        data: {
+          movedToDay: 5,
+          schedule: {
+            entries: [
+              {
+                dayOfWeek: 4,
+                dayLabelPl: "Piątek",
+                dayType: "REST",
+                templateId: null,
+                templateNamePl: null,
+              },
+              {
+                dayOfWeek: 5,
+                dayLabelPl: "Sobota",
+                dayType: "TRAINING",
+                templateId: "tpl-1",
+                templateNamePl: "Upper Body — Calm Strength",
+              },
+            ],
+          },
+        },
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const enDashboard: TodayDashboardDto = {
+      ...BASE_DASHBOARD,
+      greetingPl: "Good morning, Kasia",
+      subtitlePl: "Your calm plan for today is ready with zero pressure.",
+      todaySchedule: {
+        ...BASE_DASHBOARD.todaySchedule,
+        dayLabelPl: "Friday",
+        templateNamePl: "Upper Body — Calm Strength",
+        rescheduleTargets: [
+          { dayOfWeek: 5, dayLabelPl: "Saturday", dayType: "RECOVERY" },
+          { dayOfWeek: 6, dayLabelPl: "Sunday", dayType: "REST" },
+        ],
+      },
+      featuredRescue: {
+        ...BASE_DASHBOARD.featuredRescue!,
+        titlePl: "Equipment-Free Morning Wake-Up",
+        subtitlePl: "10 minutes of gentle movement with no equipment.",
+      },
+      gamification: {
+        ...BASE_DASHBOARD.gamification,
+        weekDays: BASE_DASHBOARD.gamification.weekDays.map((d, idx) => ({
+          ...d,
+          dayLabelPl: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][idx] ?? d.dayLabelPl,
+        })),
+      },
+    };
+
+    render(
+      <LocaleProvider initialLocale="en">
+        <TodayClient initialDashboard={enDashboard} />
+      </LocaleProvider>
+    );
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Good morning, Kasia" })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: /Hydration & protein/i })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: /Today's balance/i })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: /Your workout templates/i })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: /Start rescue routine/i })
+    ).toBeTruthy();
+    expect(screen.getByText(/7-Pillar Colonnade/i)).toBeTruthy();
+    expect(screen.getByText(/Friday · Training/i)).toBeTruthy();
+
+    await user.click(
+      screen.getByRole("button", { name: /Reschedule workout/i })
+    );
+    await user.click(
+      screen.getByRole("button", { name: /Saturday \(Recovery\)/i })
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Workout moved to Saturday with zero penalty/i)
+      ).toBeTruthy();
+    });
   });
 });
