@@ -5,6 +5,7 @@ import { ensureDemoSeeded } from "@/db/seed";
 import { gamificationState, userSettings, users } from "@/db/schema";
 import { ConflictError, UnauthorizedError } from "@/lib/api";
 import { getIsoWeekString } from "@/lib/dates";
+import { parseLocale, type Locale } from "@/lib/i18n/config";
 import type { AuthUserDto, LoginInput, RegisterInput } from "@/features/auth/contracts";
 import { hashPassword, verifyPassword } from "@/features/auth/server/password";
 import {
@@ -20,19 +21,22 @@ const DUMMY_PASSWORD_HASH =
 
 export type AuthSessionResult = {
   user: AuthUserDto;
+  locale: Locale;
   rawToken: string;
   expiresAt: Date;
 };
 
 export async function registerUser(
   db: AppDb,
-  input: RegisterInput
+  input: RegisterInput,
+  initialLocale?: Locale | null
 ): Promise<AuthSessionResult> {
   const now = new Date();
   const nowIso = now.toISOString();
   const passwordHash = await hashPassword(input.password);
   const userId = crypto.randomUUID();
   const currentIsoWeek = getIsoWeekString(now, "Europe/Warsaw");
+  const locale = parseLocale(initialLocale);
 
   try {
     return await db.transaction(
@@ -59,6 +63,7 @@ export async function registerUser(
         await tx.insert(userSettings).values({
           userId,
           theme: "light",
+          locale,
           targetSessionsPerWeek: 3,
           nutritionEnabled: true,
           waterGoalMl: 2000,
@@ -93,6 +98,7 @@ export async function registerUser(
             isDemo: false,
             createdAt: nowIso,
           },
+          locale,
           rawToken,
           expiresAt,
         };
@@ -143,6 +149,13 @@ export async function loginUser(
 
   const { rawToken, expiresAt } = await createSession(db, found.id);
 
+  const settingsRows = await db
+    .select({ locale: userSettings.locale })
+    .from(userSettings)
+    .where(eq(userSettings.userId, found.id))
+    .limit(1);
+  const locale = parseLocale(settingsRows[0]?.locale);
+
   return {
     user: {
       id: found.id,
@@ -151,16 +164,21 @@ export async function loginUser(
       isDemo: found.isDemo,
       createdAt: found.createdAt,
     },
+    locale,
     rawToken,
     expiresAt,
   };
 }
 
-export async function loginDemoUser(db: AppDb): Promise<AuthSessionResult> {
+export async function loginDemoUser(
+  db: AppDb,
+  initialLocale?: Locale | null
+): Promise<AuthSessionResult> {
   const now = new Date();
   const nowIso = now.toISOString();
   const currentIsoWeek = getIsoWeekString(now, "Europe/Warsaw");
   const generatedHash = await hashPassword(crypto.randomBytes(24).toString("hex"));
+  const defaultDemoLocale = parseLocale(initialLocale);
 
   return db.transaction(
     async (tx) => {
@@ -210,6 +228,7 @@ export async function loginDemoUser(db: AppDb): Promise<AuthSessionResult> {
         .values({
           userId: demoUser.id,
           theme: "light",
+          locale: defaultDemoLocale,
           targetSessionsPerWeek: 3,
           nutritionEnabled: true,
           waterGoalMl: 2000,
@@ -246,8 +265,16 @@ export async function loginDemoUser(db: AppDb): Promise<AuthSessionResult> {
         now
       );
 
+      const settingsRows = await tx
+        .select({ locale: userSettings.locale })
+        .from(userSettings)
+        .where(eq(userSettings.userId, demoUser.id))
+        .limit(1);
+      const locale = parseLocale(settingsRows[0]?.locale);
+
       return {
         user: demoUser,
+        locale,
         rawToken,
         expiresAt,
       };
