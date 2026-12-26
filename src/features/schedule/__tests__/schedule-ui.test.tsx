@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { ScheduleClient } from "@/features/schedule/components/ScheduleClient";
 import type { WeeklyScheduleDto } from "@/features/schedule/contracts";
+import { LocaleProvider } from "@/lib/i18n/client";
 
 const pushMock = vi.fn();
 const refreshMock = vi.fn();
@@ -367,5 +368,137 @@ describe("ScheduleClient UI (/plan)", () => {
       );
       expect(screen.getByText(/Plan tygodnia został zapisany/i)).toBeTruthy();
     });
+  });
+
+  it("renders English schedule UI, day names, reschedule picker, and save status when locale is en (AC-3)", async () => {
+    // Simulate non-standalone browser without PushManager/Notification
+    const origPushManager = (window as { PushManager?: unknown }).PushManager;
+    const origNotification = (window as { Notification?: unknown }).Notification;
+    const origServiceWorker = (navigator as { serviceWorker?: unknown }).serviceWorker;
+    delete (window as { PushManager?: unknown }).PushManager;
+    delete (window as { Notification?: unknown }).Notification;
+    delete (navigator as { serviceWorker?: unknown }).serviceWorker;
+
+    try {
+      const user = userEvent.setup();
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            ok: true,
+            data: {
+              schedule: {
+                ...SAMPLE_SCHEDULE,
+                entries: SAMPLE_SCHEDULE.entries.map((entry) => {
+                  if (entry.dayOfWeek === 0) {
+                    return {
+                      ...entry,
+                      dayLabelPl: "Monday",
+                      shortLabelPl: "Mon",
+                      dayType: "REST" as const,
+                      templateId: null,
+                      templateNamePl: null,
+                    };
+                  }
+                  if (entry.dayOfWeek === 1) {
+                    return {
+                      ...entry,
+                      dayLabelPl: "Tuesday",
+                      shortLabelPl: "Tue",
+                      dayType: "TRAINING" as const,
+                      templateId: "tpl-1",
+                      templateNamePl: "Góra ciała — spokojna siła",
+                    };
+                  }
+                  return entry;
+                }),
+              },
+              badgeAwarded: "elastycznosc",
+              movedFromDay: 0,
+              movedToDay: 1,
+            },
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            ok: true,
+            data: SAMPLE_SCHEDULE,
+          }),
+        });
+      vi.stubGlobal("fetch", fetchMock);
+
+      render(
+        <LocaleProvider initialLocale="en">
+          <ScheduleClient initialSchedule={SAMPLE_SCHEDULE} />
+        </LocaleProvider>
+      );
+
+      expect(
+        screen.getByRole("heading", { name: /Weekly schedule/i })
+      ).toBeTruthy();
+
+      for (const dayName of [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday",
+      ]) {
+        expect(screen.getByText(dayName)).toBeTruthy();
+      }
+
+      expect(screen.getByText(/Gentle reminders \(Web Push\)/i)).toBeTruthy();
+      expect(screen.getByText(/adding ForFit to your Home Screen/i)).toBeTruthy();
+      expect(
+        screen.getByRole("link", {
+          name: /Change quiet hours and time zone in Settings/i,
+        })
+      ).toBeTruthy();
+
+      const moveButtons = screen.getAllByRole("button", { name: /Move workout/i });
+      expect(moveButtons).toHaveLength(3);
+      await user.click(moveButtons[0]!);
+
+      const targetBtn = await screen.findByRole("button", {
+        name: /Tuesday.*Rest/i,
+      });
+      await user.click(targetBtn);
+
+      await waitFor(() => {
+        expect(
+          screen.getByText(/Workout moved to Tuesday without losing your rhythm/i)
+        ).toBeTruthy();
+      });
+
+      const saveBtn = screen.getByRole("button", { name: /Save schedule changes/i });
+      await user.click(saveBtn);
+
+      await waitFor(() => {
+        expect(screen.getByText(/Weekly schedule saved/i)).toBeTruthy();
+      });
+    } finally {
+      if (origPushManager !== undefined) {
+        Object.defineProperty(window, "PushManager", {
+          value: origPushManager,
+          configurable: true,
+        });
+      }
+      if (origNotification !== undefined) {
+        Object.defineProperty(window, "Notification", {
+          value: origNotification,
+          configurable: true,
+        });
+      }
+      if (origServiceWorker !== undefined) {
+        Object.defineProperty(navigator, "serviceWorker", {
+          value: origServiceWorker,
+          configurable: true,
+        });
+      }
+    }
   });
 });

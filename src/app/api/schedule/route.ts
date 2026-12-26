@@ -11,22 +11,31 @@ import {
   okResponse,
   zodErrorToFieldErrors,
 } from "@/lib/api";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import {
+  readLocaleCookieFromRequest,
+  resolveRequestLocale,
+} from "@/lib/i18n/server";
 
 export async function GET(req: Request) {
+  let locale: Locale = readLocaleCookieFromRequest(req) ?? DEFAULT_LOCALE;
   try {
     const db = await ensureDbReady();
     const user = await requireSessionUser(req, db);
+    locale = await resolveRequestLocale(req, db, user.id);
     const schedule = await getWeeklySchedule(db, user.id);
     return okResponse(schedule, 200);
   } catch (err) {
-    return handleApiError(err, { route: "/api/schedule" });
+    return handleApiError(err, { route: "/api/schedule", locale });
   }
 }
 
 export async function PUT(req: Request) {
+  let locale: Locale = readLocaleCookieFromRequest(req) ?? DEFAULT_LOCALE;
   try {
     const db = await ensureDbReady();
     const user = await requireSessionUser(req, db);
+    locale = await resolveRequestLocale(req, db, user.id);
 
     let rawBody: unknown;
     try {
@@ -35,7 +44,9 @@ export async function PUT(req: Request) {
       return errorResponse(
         "VALIDATION_ERROR",
         "Nieprawidłowy format danych JSON.",
-        400
+        400,
+        undefined,
+        locale
       );
     }
 
@@ -45,13 +56,14 @@ export async function PUT(req: Request) {
         "VALIDATION_ERROR",
         "Sprawdź poprawność wprowadzonych danych.",
         400,
-        zodErrorToFieldErrors(parsed.error)
+        zodErrorToFieldErrors(parsed.error),
+        locale
       );
     }
 
     const schedule = await upsertWeeklySchedule(db, user.id, parsed.data.entries);
     return okResponse(schedule, 200);
   } catch (err) {
-    return handleApiError(err, { route: "/api/schedule" });
+    return handleApiError(err, { route: "/api/schedule", locale });
   }
 }

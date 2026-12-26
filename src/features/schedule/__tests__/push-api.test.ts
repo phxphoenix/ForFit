@@ -580,4 +580,224 @@ describe("Schedule & Web Push API Route Handlers (S7)", () => {
     );
     expect(noVapidRes.status).toBe(400);
   });
+
+  it("localizes Web Push notification payloads per user_settings.locale for dispatch and test sends (AC-11)", async () => {
+    // 2026-12-04T17:00:00.000Z => 18:00 Europe/Warsaw (Friday, dayOfWeek = 4)
+    const now = new Date("2026-12-04T17:00:00.000Z");
+    const dow = getDayOfWeekMonZero(now, "Europe/Warsaw");
+
+    const userEn = await registerUser("alice-en@forfit.pl", "Alice");
+    const userPl = await registerUser("alicja-pl@forfit.pl", "Alicja");
+
+    await handle.db
+      .update(userSettings)
+      .set({
+        locale: "en",
+        remindersEnabled: true,
+        quietHoursStart: "22:00",
+        quietHoursEnd: "07:30",
+        timezone: "Europe/Warsaw",
+      })
+      .where(eq(userSettings.userId, userEn.userId));
+
+    await handle.db
+      .update(userSettings)
+      .set({
+        locale: "pl",
+        remindersEnabled: true,
+        quietHoursStart: "22:00",
+        quietHoursEnd: "07:30",
+        timezone: "Europe/Warsaw",
+      })
+      .where(eq(userSettings.userId, userPl.userId));
+
+    for (const u of [userEn, userPl]) {
+      await handle.db.insert(scheduleEntries).values({
+        id: crypto.randomUUID(),
+        userId: u.userId,
+        dayOfWeek: dow,
+        dayType: "TRAINING",
+        templateId: null,
+        preferredTime: "18:00",
+        updatedAt: now.toISOString(),
+      });
+    }
+
+    const endpointEn = "https://push.example.com/user-en";
+    const endpointPl = "https://push.example.com/user-pl";
+
+    await handle.db.insert(pushSubscriptions).values([
+      {
+        id: crypto.randomUUID(),
+        userId: userEn.userId,
+        endpoint: endpointEn,
+        p256dh: "k-en",
+        auth: "a-en",
+        userAgent: "iOS",
+        lastNotifiedDate: null,
+        createdAt: now.toISOString(),
+      },
+      {
+        id: crypto.randomUUID(),
+        userId: userPl.userId,
+        endpoint: endpointPl,
+        p256dh: "k-pl",
+        auth: "a-pl",
+        userAgent: "iOS",
+        lastNotifiedDate: null,
+        createdAt: now.toISOString(),
+      },
+    ]);
+
+    const dispatched = new Map<string, { title: string; body: string; url: string }>();
+    const dispatchSender: PushSender = async (sub, payloadJson) => {
+      // Ensure no SQLite write lock blocks reads during outbound HTTP send
+      const rows = await handle.db.select().from(users);
+      expect(rows.length).toBe(2);
+      dispatched.set(
+        sub.endpoint,
+        JSON.parse(payloadJson) as { title: string; body: string; url: string }
+      );
+    };
+
+    const dispatchSummary = await dispatchScheduledReminders(
+      handle.db,
+      now,
+      dispatchSender
+    );
+    expect(dispatchSummary.sent).toBe(2);
+
+    const enPayload = dispatched.get(endpointEn);
+    const plPayload = dispatched.get(endpointPl);
+    expect(enPayload?.title).toBe("ForFit — calm reminder");
+    expect(enPayload?.body).toMatch(/workout scheduled today/i);
+    expect(enPayload?.url).toBe("/trening");
+
+    expect(plPayload?.title).toBe("ForFit — spokojny przypominacz");
+    expect(plPayload?.body).toMatch(/zaplanowany trening/i);
+    expect(plPayload?.url).toBe("/trening");
+
+    const testPayloads = new Map<string, { title: string; body: string }>();
+    await sendTestPushNotification(handle.db, userEn.userId, async (sub, json) => {
+      testPayloads.set(sub.endpoint, JSON.parse(json) as { title: string; body: string });
+    });
+    await sendTestPushNotification(handle.db, userPl.userId, async (sub, json) => {
+      testPayloads.set(sub.endpoint, JSON.parse(json) as { title: string; body: string });
+    });
+
+    expect(testPayloads.get(endpointEn)?.title).toBe("ForFit — calm reminder");
+    expect(testPayloads.get(endpointEn)?.body).toMatch(/notifications are working/i);
+    expect(testPayloads.get(endpointPl)?.title).toBe("ForFit — spokojny przypominacz");
+    expect(testPayloads.get(endpointPl)?.body).toMatch(/działają prawidłowo/i);
+  });
+
+  it("localizes schedule and push API error envelopes and DTO day labels per locale (AC-11)", async () => {
+    const userEn = await registerUser("bob-en@forfit.pl", "Bob");
+    await handle.db
+      .update(userSettings)
+      .set({ locale: "en" })
+      .where(eq(userSettings.userId, userEn.userId));
+
+    // GET /api/schedule returns English day labels in DTO for locale = "en"
+    const schedRes = await scheduleGet(
+      new Request("http://localhost/api/schedule", {
+        headers: { cookie: userEn.cookie },
+      })
+    );
+    expect(schedRes.status).toBe(200);
+    const schedBody = (await schedRes.json()) as {
+      ok: true;
+      data: { entries: Array<{ dayOfWeek: number; dayLabelPl: string; shortLabelPl: string }> };
+    };
+    expect(schedBody.data.entries[0]?.dayLabelPl).toBe("Monday");
+    expect(schedBody.data.entries[0]?.shortLabelPl).toBe("Mon");
+    expect(schedBody.data.entries[6]?.dayLabelPl).toBe("Sunday");
+
+    // Validation error on PUT /api/schedule returns English message & fieldErrors
+    const badPutRes = await schedulePut(
+      new Request("http://localhost/api/schedule", {
+        method: "PUT",
+        headers: { "content-type": "application/json", cookie: userEn.cookie },
+        body: JSON.stringify({ entries: [] }),
+      })
+    );
+    expect(badPutRes.status).toBe(400);
+    const badPutBody = (await badPutRes.json()) as {
+      ok: false;
+      code: string;
+      message: string;
+      fieldErrors?: Record<string, string[]>;
+    };
+    expect(badPutBody.message).toBe("Please check the entered data.");
+    expect(badPutBody.fieldErrors?.entries?.[0]).toBe(
+      "Provide at least one schedule day to save."
+    );
+
+    // Validation error on POST /api/schedule/reschedule
+    const badReschedRes = await reschedulePost(
+      new Request("http://localhost/api/schedule/reschedule", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: userEn.cookie },
+        body: JSON.stringify({ fromDay: 0, toDay: 0 }),
+      })
+    );
+    expect(badReschedRes.status).toBe(400);
+    const badReschedBody = (await badReschedRes.json()) as {
+      ok: false;
+      fieldErrors?: Record<string, string[]>;
+    };
+    expect(badReschedBody.fieldErrors?.toDay?.[0]).toBe(
+      "Choose a different target day this week."
+    );
+
+    // Validation error on POST /api/push/subscribe (non-HTTPS endpoint)
+    const badSubRes = await pushSubscribePost(
+      new Request("http://localhost/api/push/subscribe", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: userEn.cookie },
+        body: JSON.stringify({
+          endpoint: "http://insecure.example.com/sub",
+          keys: { p256dh: "k", auth: "a" },
+        }),
+      })
+    );
+    expect(badSubRes.status).toBe(400);
+    const badSubBody = (await badSubRes.json()) as {
+      ok: false;
+      fieldErrors?: Record<string, string[]>;
+    };
+    expect(badSubBody.fieldErrors?.endpoint?.[0]).toBe(
+      "Web Push endpoint must use HTTPS."
+    );
+
+    // POST /api/push/test with no subscription returns English 404
+    const noSubRes = await pushTestPost(
+      new Request("http://localhost/api/push/test", {
+        method: "POST",
+        headers: { cookie: userEn.cookie },
+      })
+    );
+    expect(noSubRes.status).toBe(404);
+    const noSubBody = (await noSubRes.json()) as { ok: false; message: string };
+    expect(noSubBody.message).toBe(
+      "Enable gentle reminders on this device first."
+    );
+
+    // Unauthenticated cron dispatch with forfit_locale=en cookie returns English 401
+    process.env.CRON_SECRET = "cron-secret-test-value";
+    const badCronRes = await pushDispatchPost(
+      new Request("http://localhost/api/push/dispatch", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer wrong-secret-value-12",
+          cookie: "forfit_locale=en",
+        },
+      })
+    );
+    expect(badCronRes.status).toBe(401);
+    const badCronBody = (await badCronRes.json()) as { ok: false; message: string };
+    expect(badCronBody.message).toBe(
+      "Invalid notification dispatch authorization."
+    );
+  });
 });
