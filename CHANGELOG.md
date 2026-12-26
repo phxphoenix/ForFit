@@ -5,6 +5,24 @@ All notable changes to ForFit will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-26
+
+### Added
+- **Bilingual Polish & English (`pl-PL` default / `en`) Support**: Added slug-keyed i18n dictionaries under `src/lib/i18n/` (`config.ts`, `server.ts`, `client.tsx`, `format.ts`, `messages/`, and `catalog/`) covering all 9 authenticated routes, navigation shells, auth views, API error envelopes, and Web Push notifications (`dispatchScheduledReminders`, `sendTestPushNotification`).
+- **System Catalog Translations**: Localized all 49 system exercises and cues, 4 rescue routines and steps, 6 badges, and weekly challenges in English while preserving user-authored free text (custom exercises, templates, notes) verbatim.
+- **Locale Persistence & API**: Added additive migration `drizzle/0001_eminent_raider.sql` (`user_settings.locale` defaulting to `'pl'`), `POST /api/locale` for unauthenticated cookie persistence (`forfit_locale`, `SameSite=Lax`, `Path=/`, preserved across logout), and `PATCH /api/settings` locale updates.
+- **Language Switchers & Docs**: Added `Polski` / `English` language switcher in Settings, discreet `PL / EN` toggle on `/login` & `/register`, `docs/specs/bilingual-i18n-and-mobile-nav.md`, and `docs/adr/0005-bilingual-i18n-and-mobile-nav.md`.
+- **E2E & Unit Coverage**: Added `e2e/bilingual-i18n.spec.ts` and bilingual test suites covering catalog parity, locale API/cookie sync, auth/settings UI, nav accessibility, and push localization (37 Vitest files / 191 tests, 12 Playwright E2E tests).
+
+### Changed
+- **Compact Mobile Quick-Nav Settings Icon (`TopQuickNav`)**: Refactored `/ustawienia` in the mobile/tablet `< 1024px` quick-nav bar to an icon-only `>= 44x44px` (`min-h-11 min-w-11`) control with a localized accessible name (`sr-only`), preventing horizontal overflow down to `375x667` in both `pl` and `en`. Desktop `>= 1024px` sidebar keeps the icon + visible label.
+- **Locale-Aware Formatting & Collation**: Updated date formatting, pluralization, search matching, and alphabetical sorting to follow the active locale (`pl-PL` / `en-GB`).
+- **Repository Context (`AGENTS.md`)**: Documented the bilingual i18n policy and `forfit_locale` persistence rules.
+
+### Security
+- Enforced strict Zod `z.enum(["pl", "en"])` validation on `POST /api/locale`, `PATCH /api/settings`, and cookie parsing (`readLocaleCookieFromHeader`), failing closed to `"pl"` on malformed or unknown values.
+- Verified `0` branch-introduced `CRITICAL` or `HIGH` defects in the independent SecOps audit (2 pre-existing upstream advisories in `drizzle-orm` and `zod` remain tracked as `MED-1`/`MED-2` baseline debt).
+
 ## [0.2.1] - 2026-12-25
 
 ### Added
