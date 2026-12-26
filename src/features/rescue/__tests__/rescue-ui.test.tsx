@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RescueClient } from "@/features/rescue/components/RescueClient";
 import type { RescueRoutineDto } from "@/features/rescue/contracts";
+import { LocaleProvider } from "@/lib/i18n";
 
 const TEST_ROUTINES: RescueRoutineDto[] = [
   {
@@ -188,5 +189,51 @@ describe("RescueClient UI (S5)", () => {
     expect(
       screen.getByRole("link", { name: /Zobacz Twój rytm/i })
     ).toHaveAttribute("href", "/rytm");
+  });
+
+  it("renders RescueClient routines, steps, and guided player in English when locale is en", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <LocaleProvider initialLocale="en">
+        <RescueClient
+          userId="user-en"
+          routines={TEST_ROUTINES}
+          initialSlug="poranne-rozruszanie"
+        />
+      </LocaleProvider>
+    );
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Rescue routines" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Low energy")).toBeInTheDocument();
+    expect(
+      screen.getAllByText("Moderate energy").length
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("Equipment-Free Morning Wake-Up").length
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText("15-Minute Quick Strength").length
+    ).toBeGreaterThanOrEqual(1);
+
+    const startButtons = screen.getAllByRole("button", {
+      name: /Start rescue session/i,
+    });
+    await user.click(startButtons[0]!);
+
+    expect(screen.getByText("Step 1 of 2")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Calm Diaphragmatic Breathing" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Finish & credit rhythm/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", {
+        name: /Technique illustration: Calm Diaphragmatic Breathing/i,
+      })
+    ).toBeInTheDocument();
   });
 });

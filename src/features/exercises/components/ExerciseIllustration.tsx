@@ -1,9 +1,14 @@
+"use client";
+
 import type { ReactNode } from "react";
+import { useLocale, type Locale } from "@/lib/i18n";
+import { getExercisesMessages } from "@/lib/i18n/messages/exercises";
 
 export type ExerciseIllustrationProps = {
   svgPoseKey: string;
   titlePl: string;
   className?: string;
+  locale?: Locale;
 };
 
 type PoseConfig = {
@@ -856,7 +861,11 @@ export function ExerciseIllustration({
   svgPoseKey,
   titlePl,
   className = "h-24 w-32",
+  locale: localeOverride,
 }: ExerciseIllustrationProps) {
+  const { locale: contextLocale } = useLocale();
+  const locale = localeOverride ?? contextLocale;
+  const label = getExercisesMessages(locale).media.illustrationAria(titlePl);
   const pose = POSE_MAP[svgPoseKey];
 
   return (
@@ -866,11 +875,11 @@ export function ExerciseIllustration({
       <svg
         viewBox="0 0 180 128"
         role="img"
-        aria-label={`Ilustracja techniki: ${titlePl}`}
+        aria-label={label}
         data-pose-key={svgPoseKey}
         className="h-full w-full"
       >
-        <title>{`Ilustracja techniki: ${titlePl}`}</title>
+        <title>{label}</title>
         <ModulorElevationBackdrop />
         {pose ? pose.render() : <DefaultCalmPose />}
       </svg>
