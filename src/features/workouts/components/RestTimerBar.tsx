@@ -6,6 +6,8 @@ import {
   GENERATED_ASSETS,
 } from "@/components/ui/theme-constants";
 import type { UseWallClockTimerResult } from "@/features/workouts/hooks/useWallClockTimer";
+import { useLocale } from "@/lib/i18n";
+import { getWorkoutsMessages } from "@/lib/i18n/messages/workouts";
 
 type RestTimerBarProps = {
   timer: UseWallClockTimerResult;
@@ -23,14 +25,17 @@ export function formatMmSs(totalSeconds: number): string {
 }
 
 export function RestTimerBar({ timer }: RestTimerBarProps) {
+  const { locale } = useLocale();
+  const t = getWorkoutsMessages(locale).restTimer;
+
   const statusLabel =
     timer.status === "running"
-      ? "Przerwa trwa"
+      ? t.status.running
       : timer.status === "paused"
-        ? "Wstrzymano"
+        ? t.status.paused
         : timer.status === "completed"
-          ? "Przerwa zakończona — czas na serię"
-          : "Gotowy na przerwę";
+          ? t.status.completed
+          : t.status.idle;
 
   const remainingRatio =
     timer.durationSec > 0
@@ -43,20 +48,20 @@ export function RestTimerBar({ timer }: RestTimerBarProps) {
 
   return (
     <section
-      aria-label="Timer przerwy między seriami"
+      aria-label={t.ariaLabel}
       className="flex flex-col gap-4 rounded-[var(--ui-radius-sm)] border border-monolith-brass/40 border-t-2 border-t-monolith-brass bg-basalt p-5 text-monolith-fg shadow-[var(--ui-shadow-lg)] lg:sticky lg:top-6"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-monolith-brass">
-            Świetlik Turrella
+            {t.eyebrow}
           </p>
           <h2 className="mt-0.5 font-display text-lg font-bold tracking-[-0.015em] text-monolith-fg">
-            Zegar przerw
+            {t.title}
           </h2>
         </div>
         <span className="tabular-nums rounded-[var(--ui-radius-sm)] border border-monolith-line bg-monolith/60 px-2.5 py-1 font-mono text-xs font-medium text-monolith-muted">
-          Cel: {formatMmSs(timer.durationSec)}
+          {t.target(formatMmSs(timer.durationSec))}
         </span>
       </div>
 
@@ -64,7 +69,7 @@ export function RestTimerBar({ timer }: RestTimerBarProps) {
       <div className="relative mx-auto aspect-square w-full max-w-[16rem] overflow-hidden rounded-full border-2 border-monolith-brass/45 shadow-[inset_0_0_28px_rgb(0_0_0/0.45),0_18px_36px_-14px_rgb(0_0_0/0.65)] sm:max-w-[18.5rem]">
         <img
           src={GENERATED_ASSETS.oculusTimer}
-          alt="Okrągły świetlik sufitowy w koncentrycznych stopniach terakoty i tynku otwarty na błękit pruski"
+          alt={t.oculusAlt}
           className="block h-full w-full object-cover"
         />
         <svg
@@ -134,7 +139,7 @@ export function RestTimerBar({ timer }: RestTimerBarProps) {
         <button
           type="button"
           onClick={() => timer.adjustSeconds(-15)}
-          aria-label="Odejmij 15 sekund przerwy"
+          aria-label={t.subtractAria}
           className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[2px] border border-monolith-line bg-monolith/60 px-2 font-mono text-sm font-semibold tabular-nums text-monolith-fg transition-colors hover:border-monolith-brass ${FOCUS_RING_CLASS}`}
         >
           -15s
@@ -147,7 +152,7 @@ export function RestTimerBar({ timer }: RestTimerBarProps) {
             className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border border-monolith-accent bg-monolith-accent px-3 font-mono text-sm font-semibold text-basalt transition-opacity hover:opacity-90 ${FOCUS_RING_CLASS}`}
           >
             <Pause className="h-4 w-4" aria-hidden="true" />
-            Pauza
+            {t.pause}
           </button>
         ) : timer.status === "paused" ? (
           <button
@@ -156,7 +161,7 @@ export function RestTimerBar({ timer }: RestTimerBarProps) {
             className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border border-monolith-accent bg-monolith-accent px-3 font-mono text-sm font-semibold text-basalt transition-opacity hover:opacity-90 ${FOCUS_RING_CLASS}`}
           >
             <Play className="h-4 w-4" aria-hidden="true" />
-            Wznów
+            {t.resume}
           </button>
         ) : (
           <button
@@ -165,14 +170,14 @@ export function RestTimerBar({ timer }: RestTimerBarProps) {
             className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border border-monolith-accent bg-monolith-accent px-3 font-mono text-sm font-semibold text-basalt transition-opacity hover:opacity-90 ${FOCUS_RING_CLASS}`}
           >
             <Play className="h-4 w-4" aria-hidden="true" />
-            Start
+            {t.start}
           </button>
         )}
 
         <button
           type="button"
           onClick={() => timer.adjustSeconds(15)}
-          aria-label="Dodaj 15 sekund przerwy"
+          aria-label={t.addAria}
           className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[2px] border border-monolith-line bg-monolith/60 px-2 font-mono text-sm font-semibold tabular-nums text-monolith-fg transition-colors hover:border-monolith-brass ${FOCUS_RING_CLASS}`}
         >
           +15s
@@ -206,11 +211,11 @@ export function RestTimerBar({ timer }: RestTimerBarProps) {
       <button
         type="button"
         onClick={() => timer.reset()}
-        aria-label="Resetuj timer przerwy"
+        aria-label={t.resetAria}
         className={`inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] border border-monolith-line bg-transparent px-3 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-monolith-muted transition-colors hover:border-monolith-brass hover:text-monolith-fg ${FOCUS_RING_CLASS}`}
       >
         <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-        Pomiń przerwę
+        {t.skipRest}
       </button>
     </section>
   );
