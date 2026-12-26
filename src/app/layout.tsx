@@ -9,6 +9,8 @@ import { BRAND_HEX } from "@/components/ui/theme-constants";
 import { ensureDbReady } from "@/db";
 import { userSettings } from "@/db/schema";
 import { getSessionUser } from "@/features/auth/server/session";
+import { getCommonMessages, LocaleProvider, type Locale } from "@/lib/i18n";
+import { resolveServerLocale } from "@/lib/i18n/server";
 import "./globals.css";
 
 const bricolageGrotesque = Bricolage_Grotesque({
@@ -30,19 +32,53 @@ const ibmPlexMono = IBM_Plex_Mono({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "ForFit — Forma i Światło",
-    template: "%s | ForFit",
-  },
-  description:
-    "Spokojna, architektoniczna aplikacja treningowa dla iPhone i przeglądarek mobilnych.",
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "default",
-    title: "ForFit",
-  },
-};
+async function resolveInitialPreferences(): Promise<{
+  theme: "light" | "dark";
+  locale: Locale;
+}> {
+  try {
+    const user = await getSessionUser();
+    if (!user) {
+      return {
+        theme: "light",
+        locale: await resolveServerLocale(null),
+      };
+    }
+    const db = await ensureDbReady();
+    const rows = await db
+      .select({ theme: userSettings.theme, locale: userSettings.locale })
+      .from(userSettings)
+      .where(eq(userSettings.userId, user.id))
+      .limit(1);
+    const theme = rows[0]?.theme === "dark" ? "dark" : "light";
+    const locale = await resolveServerLocale(rows[0]?.locale ?? null);
+    return { theme, locale };
+  } catch {
+    return {
+      theme: "light",
+      locale: await resolveServerLocale(null),
+    };
+  }
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { locale } = await resolveInitialPreferences();
+  const t = getCommonMessages(locale);
+
+  return {
+    title: {
+      default:
+        locale === "en" ? "ForFit — Form & Light" : "ForFit — Forma i Światło",
+      template: "%s | ForFit",
+    },
+    description: t.meta.defaultDescription,
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: "default",
+      title: "ForFit",
+    },
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -54,39 +90,21 @@ export const viewport: Viewport = {
   ],
 };
 
-async function resolveInitialTheme(): Promise<"light" | "dark"> {
-  try {
-    const user = await getSessionUser();
-    if (!user) {
-      return "light";
-    }
-    const db = await ensureDbReady();
-    const rows = await db
-      .select({ theme: userSettings.theme })
-      .from(userSettings)
-      .where(eq(userSettings.userId, user.id))
-      .limit(1);
-    return rows[0]?.theme === "dark" ? "dark" : "light";
-  } catch {
-    return "light";
-  }
-}
-
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const theme = await resolveInitialTheme();
+  const { theme, locale } = await resolveInitialPreferences();
 
   return (
     <html
-      lang="pl"
+      lang={locale}
       data-theme={theme}
       className={`${bricolageGrotesque.variable} ${plusJakartaSans.variable} ${ibmPlexMono.variable}`}
     >
       <body className="min-h-[100dvh] bg-canvas font-sans text-ink antialiased overflow-x-clip">
-        {children}
+        <LocaleProvider initialLocale={locale}>{children}</LocaleProvider>
       </body>
     </html>
   );

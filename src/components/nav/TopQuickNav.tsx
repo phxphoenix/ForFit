@@ -10,13 +10,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { FOCUS_RING_CLASS } from "@/components/ui/theme-constants";
-
-const QUICK_LINKS = [
-  { href: "/ratunkowe", label: "Ratunkowe", icon: HeartHandshake },
-  { href: "/cwiczenia", label: "Ćwiczenia", icon: BookOpen },
-  { href: "/rytm", label: "Rytm", icon: Sparkles },
-  { href: "/ustawienia", label: "Ustawienia", icon: Settings },
-] as const;
+import { getCommonMessages, useLocale } from "@/lib/i18n";
 
 export type TopQuickNavProps = {
   primarySlot?: ReactNode;
@@ -65,8 +59,50 @@ export function TopQuickNav({
   theme = "light",
 }: TopQuickNavProps) {
   const pathname = usePathname();
+  const { locale } = useLocale();
+  const t = getCommonMessages(locale);
+
+  const quickLinks = [
+    {
+      href: "/ratunkowe",
+      label: t.nav.rescue,
+      icon: HeartHandshake,
+      iconOnlyMobile: false,
+    },
+    {
+      href: "/cwiczenia",
+      label: t.nav.exercises,
+      icon: BookOpen,
+      iconOnlyMobile: false,
+    },
+    {
+      href: "/rytm",
+      label: t.nav.rhythm,
+      icon: Sparkles,
+      iconOnlyMobile: false,
+    },
+    {
+      href: "/ustawienia",
+      label: t.nav.settings,
+      icon: Settings,
+      iconOnlyMobile: true,
+    },
+  ] as const;
+
   const themeLabel =
-    theme === "dark" ? "Nocny Skyspace" : "Wapienny Dzień";
+    theme === "dark"
+      ? locale === "en"
+        ? "Nocturnal Skyspace"
+        : "Nocny Skyspace"
+      : locale === "en"
+        ? "Limestone Day"
+        : "Wapienny Dzień";
+
+  const brandSubtitle = locale === "en" ? "Form & Light" : "Forma i Światło";
+  const pavilionLightLabel =
+    locale === "en" ? "Pavilion light" : "Światło pawilonu";
+  const rhythmCaption =
+    locale === "en" ? "Calm rhythm of movement" : "Spokojny rytm ruchu";
 
   return (
     <header className="border-b-2 border-brass bg-monolith text-monolith-fg pt-[env(safe-area-inset-top)] lg:sticky lg:top-0 lg:flex lg:h-[100dvh] lg:flex-col lg:justify-between lg:overflow-y-auto lg:border-b-0 lg:border-r-2 lg:border-brass lg:px-4 lg:py-6">
@@ -79,10 +115,10 @@ export function TopQuickNav({
             <BrandMark />
             <span className="flex flex-col leading-none">
               <span className="font-display text-xl font-extrabold tracking-[-0.03em]">
-                ForFit
+                {t.appName}
               </span>
               <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-monolith-muted">
-                Forma i Światło
+                {brandSubtitle}
               </span>
             </span>
           </Link>
@@ -96,13 +132,13 @@ export function TopQuickNav({
 
         <div className="lg:mt-1 lg:border-t lg:border-monolith-line lg:pt-4">
           <p className="hidden px-3.5 pb-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-monolith-muted lg:block">
-            Szybkie skróty
+            {t.nav.quickAriaLabel}
           </p>
           <nav
-            aria-label="Szybkie skróty"
-            className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0"
+            aria-label={t.nav.quickAriaLabel}
+            className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 lg:flex-col lg:items-stretch lg:gap-1 lg:overflow-visible lg:pb-0"
           >
-            {QUICK_LINKS.map((item) => {
+            {quickLinks.map((item) => {
               const Icon = item.icon;
               const active = pathname.startsWith(item.href);
 
@@ -111,7 +147,12 @@ export function TopQuickNav({
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-[var(--ui-radius-sm)] border px-3 text-xs font-semibold transition-colors lg:w-full lg:gap-3 lg:px-3.5 lg:text-sm ${FOCUS_RING_CLASS} ${
+                  title={item.iconOnlyMobile ? item.label : undefined}
+                  className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-[var(--ui-radius-sm)] border text-xs font-semibold transition-colors lg:w-full lg:justify-start lg:gap-3 lg:px-3.5 lg:text-sm ${
+                    item.iconOnlyMobile
+                      ? "ml-auto min-w-11 justify-center px-0 lg:ml-0"
+                      : "gap-1.5 px-2 sm:gap-2 sm:px-3"
+                  } ${FOCUS_RING_CLASS} ${
                     active
                       ? "border-[var(--ui-monolith-active-border)] bg-[var(--ui-monolith-active-bg)] text-monolith-fg"
                       : "border-monolith-line bg-white/5 text-monolith-muted hover:bg-white/10 hover:text-monolith-fg lg:border-transparent lg:bg-transparent"
@@ -123,7 +164,13 @@ export function TopQuickNav({
                     }`}
                     aria-hidden="true"
                   />
-                  <span>{item.label}</span>
+                  <span
+                    className={
+                      item.iconOnlyMobile ? "sr-only lg:not-sr-only" : undefined
+                    }
+                  >
+                    {item.label}
+                  </span>
                 </Link>
               );
             })}
@@ -134,7 +181,7 @@ export function TopQuickNav({
       <div className="hidden flex-col gap-3 border-t border-monolith-line pt-4 lg:flex">
         <div className="rounded-[var(--ui-radius-sm)] border border-monolith-line bg-white/5 px-3 py-2.5">
           <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-monolith-brass">
-            Światło pawilonu
+            {pavilionLightLabel}
           </p>
           <p className="mt-0.5 text-sm font-semibold text-monolith-fg">
             {themeLabel}
@@ -147,7 +194,7 @@ export function TopQuickNav({
               {userDisplayName}
             </p>
             <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-monolith-muted">
-              Spokojny rytm ruchu
+              {rhythmCaption}
             </p>
           </div>
         ) : null}
