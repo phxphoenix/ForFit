@@ -15,6 +15,13 @@ import {
   FOCUS_RING_CLASS,
   GENERATED_ASSETS,
 } from "@/components/ui/theme-constants";
+import {
+  persistLocaleCookieClient,
+  SUPPORTED_LOCALES,
+  useLocale,
+  type Locale,
+} from "@/lib/i18n";
+import { getAuthMessages } from "@/lib/i18n/messages/auth";
 
 type AuthFormCardProps = {
   mode: "login" | "register";
@@ -26,6 +33,12 @@ type ApiErrorShape = {
   message: string;
   fieldErrors?: Record<string, string[]>;
 };
+
+function syncDocumentLang(locale: Locale): void {
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = locale;
+  }
+}
 
 function PavilionArchMark() {
   return (
@@ -64,6 +77,8 @@ function PavilionArchMark() {
 
 export function AuthFormCard({ mode }: AuthFormCardProps) {
   const router = useRouter();
+  const { locale, setLocale } = useLocale();
+  const t = getAuthMessages(locale);
   const isRegister = mode === "register";
 
   const [displayName, setDisplayName] = useState("");
@@ -71,8 +86,49 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
   const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDemoLoading, setIsDemoLoading] = useState(false);
+  const [isLocaleSwitching, setIsLocaleSwitching] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+
+  async function handleLocaleSwitch(nextLocale: Locale) {
+    if (nextLocale === locale || isLocaleSwitching) return;
+
+    const prevLocale = locale;
+    setErrorMessage(null);
+    setLocale(nextLocale);
+    persistLocaleCookieClient(nextLocale);
+    syncDocumentLang(nextLocale);
+    setIsLocaleSwitching(true);
+
+    try {
+      const res = await fetch("/api/locale", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ locale: nextLocale }),
+      });
+      const body = (await res.json()) as
+        | { ok: true; data: { locale: Locale } }
+        | ApiErrorShape;
+      if (!res.ok || !body.ok) {
+        setLocale(prevLocale);
+        persistLocaleCookieClient(prevLocale);
+        syncDocumentLang(prevLocale);
+        const failure = body as ApiErrorShape;
+        setErrorMessage(
+          failure.message ?? getAuthMessages(prevLocale).errors.localeSwitchFailed
+        );
+        return;
+      }
+      router.refresh();
+    } catch {
+      setLocale(prevLocale);
+      persistLocaleCookieClient(prevLocale);
+      syncDocumentLang(prevLocale);
+      setErrorMessage(getAuthMessages(prevLocale).errors.networkError);
+    } finally {
+      setIsLocaleSwitching(false);
+    }
+  }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -97,7 +153,7 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
       const body = (await res.json()) as { ok: true } | ApiErrorShape;
       if (!res.ok || !body.ok) {
         const failure = body as ApiErrorShape;
-        setErrorMessage(failure.message ?? "Nie udało się wykonać operacji.");
+        setErrorMessage(failure.message ?? t.errors.operationFailed);
         setFieldErrors(failure.fieldErrors ?? {});
         return;
       }
@@ -105,7 +161,7 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
       router.push("/");
       router.refresh();
     } catch {
-      setErrorMessage("Brak połączenia z serwerem. Spróbuj ponownie.");
+      setErrorMessage(t.errors.networkError);
     } finally {
       setIsSubmitting(false);
     }
@@ -125,14 +181,14 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
       const body = (await res.json()) as { ok: true } | ApiErrorShape;
       if (!res.ok || !body.ok) {
         const failure = body as ApiErrorShape;
-        setErrorMessage(failure.message ?? "Nie udało się uruchomić konta demo.");
+        setErrorMessage(failure.message ?? t.errors.demoFailed);
         return;
       }
 
       router.push("/");
       router.refresh();
     } catch {
-      setErrorMessage("Brak połączenia z serwerem. Spróbuj ponownie.");
+      setErrorMessage(t.errors.networkError);
     } finally {
       setIsDemoLoading(false);
     }
@@ -150,7 +206,7 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
       <div className="relative h-52 overflow-hidden bg-monolith-deep sm:h-64 lg:h-auto">
         <Image
           src={GENERATED_ASSETS.scarpaArtifacts}
-          alt="Rzeźba schodkowa z trawertynu i mosiądzu utrzymująca kobaltową kulę w nasłonecznionym pawilonie"
+          alt={t.hero.imageAlt}
           fill
           unoptimized
           priority
@@ -161,15 +217,15 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
           <div className="flex items-center gap-2.5">
             <PavilionArchMark />
             <span className="font-mono text-xs font-medium uppercase tracking-[0.14em] text-monolith-brass">
-              ForFit · Pawilon Ruchu
+              {t.hero.brandTag}
             </span>
           </div>
           <div>
             <p className="max-w-[24ch] font-display text-xl font-bold leading-[1.15] tracking-[-0.02em] text-monolith-fg sm:text-[1.65rem] lg:text-[1.85rem]">
-              Równowaga siły, oddechu i codziennego światła.
+              {t.hero.quote}
             </p>
             <p className="mt-2 hidden font-mono text-xs uppercase tracking-[0.1em] text-monolith-brass sm:block">
-              Artefakt I · Równowaga ciężaru i ciszy
+              {t.hero.caption}
             </p>
           </div>
         </div>
@@ -177,24 +233,60 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
 
       <div className="flex flex-col justify-center gap-5 p-6 sm:p-8 lg:p-10">
         <header className="flex flex-col gap-2">
-          <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-terracotta">
-            Brama Pawilonu
-          </p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-terracotta">
+              {t.header.eyebrow}
+            </p>
+
+            <div
+              role="group"
+              aria-label={t.localeToggle.ariaLabel}
+              className="inline-flex shrink-0 overflow-hidden rounded-[var(--ui-radius-sm)] border border-border-subtle bg-canvas"
+            >
+              {SUPPORTED_LOCALES.map((code, idx) => {
+                const active = locale === code;
+                const label =
+                  code === "pl" ? t.localeToggle.pl : t.localeToggle.en;
+                const title =
+                  code === "pl"
+                    ? t.localeToggle.plTitle
+                    : t.localeToggle.enTitle;
+                return (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => void handleLocaleSwitch(code)}
+                    disabled={isLocaleSwitching}
+                    aria-pressed={active}
+                    title={title}
+                    className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center px-2.5 font-mono text-xs font-semibold uppercase tracking-[0.08em] transition-colors ${
+                      idx > 0 ? "border-l border-border-subtle" : ""
+                    } ${FOCUS_RING_CLASS} ${
+                      active
+                        ? "bg-primary text-primary-fg"
+                        : "bg-canvas text-muted hover:bg-subtle hover:text-ink"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <h1
             id="brama-heading"
             className="font-display text-[clamp(1.75rem,3.4vw,2.35rem)] font-bold leading-[1.06] tracking-[-0.025em] text-ink"
           >
-            {isRegister ? "Rozpocznij swój rytm" : "Wejdź do swojego rytmu"}
+            {isRegister ? t.header.registerTitle : t.header.loginTitle}
           </h1>
           <p className="max-w-[46ch] text-[0.95rem] leading-relaxed text-muted">
-            {isRegister
-              ? "Zapisuj treningi, pilnuj odpoczynku i buduj spokojną ciągłość bez krzyczących powiadomień."
-              : "Spokojny powrót do Twojego rytmu ruchu — bez presji, liczników winy i zbędnego zgiełku."}
+            {isRegister ? t.header.registerLead : t.header.loginLead}
           </p>
         </header>
 
         <nav
-          aria-label="Tryb dostępu"
+          aria-label={t.tabs.ariaLabel}
           className="grid grid-cols-2 overflow-hidden rounded-[var(--ui-radius-sm)] border border-border-subtle"
         >
           <Link
@@ -206,7 +298,7 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
                 : "bg-canvas text-muted hover:bg-subtle hover:text-ink"
             }`}
           >
-            Logowanie
+            {t.tabs.login}
           </Link>
           <Link
             href="/register"
@@ -217,7 +309,7 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
                 : "bg-canvas text-muted hover:bg-subtle hover:text-ink"
             }`}
           >
-            Rejestracja
+            {t.tabs.register}
           </Link>
         </nav>
 
@@ -234,7 +326,7 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
                 htmlFor="auth-display-name"
                 className="text-sm font-medium text-ink"
               >
-                Imię lub pseudonim
+                {t.fields.displayNameLabel}
               </label>
               <EditorialInput
                 id="auth-display-name"
@@ -244,7 +336,7 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
                 required
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="np. Katarzyna"
+                placeholder={t.fields.displayNamePlaceholder}
                 aria-invalid={Boolean(displayNameError)}
                 aria-describedby={
                   displayNameError ? "auth-display-name-error" : undefined
@@ -263,7 +355,7 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="auth-email" className="text-sm font-medium text-ink">
-              Adres e-mail
+              {t.fields.emailLabel}
             </label>
             <EditorialInput
               id="auth-email"
@@ -274,7 +366,7 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="twoj@email.pl"
+              placeholder={t.fields.emailPlaceholder}
               aria-invalid={Boolean(emailError)}
               aria-describedby={emailError ? "auth-email-error" : undefined}
             />
@@ -290,7 +382,7 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
               htmlFor="auth-password"
               className="text-sm font-medium text-ink"
             >
-              Hasło
+              {t.fields.passwordLabel}
             </label>
             <EditorialInput
               id="auth-password"
@@ -300,7 +392,11 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder={isRegister ? "Co najmniej 8 znaków" : "Twoje hasło"}
+              placeholder={
+                isRegister
+                  ? t.fields.passwordPlaceholderRegister
+                  : t.fields.passwordPlaceholderLogin
+              }
               aria-invalid={Boolean(passwordError)}
               aria-describedby={
                 passwordError ? "auth-password-error" : undefined
@@ -323,14 +419,14 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
             className="mt-1 w-full text-base"
           >
             {isSubmitting
-              ? "Chwileczkę..."
+              ? t.actions.submitting
               : isRegister
-                ? "Utwórz konto"
-                : "Zaloguj się"}
+                ? t.actions.submitRegister
+                : t.actions.submitLogin}
           </ActionButton>
         </form>
 
-        <EditorialRule label="albo bez wpisywania hasła" />
+        <EditorialRule label={t.actions.dividerLabel} />
 
         <ActionButton
           type="button"
@@ -340,7 +436,7 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
           className="w-full text-base"
         >
           <Sparkles className="h-4 w-4 text-terracotta" aria-hidden="true" />
-          {isDemoLoading ? "Przygotowuję konto demo..." : "Wypróbuj konto Demo"}
+          {isDemoLoading ? t.actions.demoLoading : t.actions.demoCta}
         </ActionButton>
       </div>
     </section>
