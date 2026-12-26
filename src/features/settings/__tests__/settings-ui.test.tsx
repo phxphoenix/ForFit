@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SettingsClient } from "@/features/settings/components/SettingsClient";
 import type { UserSettingsDto } from "@/lib/contracts";
+import { LocaleProvider } from "@/lib/i18n";
 
 const pushMock = vi.fn();
 const refreshMock = vi.fn();
@@ -18,6 +19,7 @@ vi.mock("next/navigation", () => ({
 const BASE_SETTINGS: UserSettingsDto = {
   userId: "user-1",
   theme: "light",
+  locale: "pl",
   targetSessionsPerWeek: 3,
   nutritionEnabled: true,
   waterGoalMl: 2000,
@@ -36,6 +38,7 @@ describe("SettingsClient UI (/ustawienia)", () => {
     pushMock.mockReset();
     refreshMock.mockReset();
     delete document.documentElement.dataset.theme;
+    document.documentElement.lang = "";
   });
 
   it("updates document.documentElement.dataset.theme immediately and persists via PATCH /api/settings", async () => {
@@ -119,5 +122,111 @@ describe("SettingsClient UI (/ustawienia)", () => {
       expect(fetchMock).toHaveBeenCalledWith("/api/auth/logout", { method: "POST" });
       expect(pushMock).toHaveBeenCalledWith("/login");
     });
+  });
+
+  it("switches language to English and back to Polski via PATCH /api/settings and syncs html lang", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ok: true,
+        data: { settings: { ...BASE_SETTINGS, locale: "en" } },
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <LocaleProvider initialLocale="pl">
+        <SettingsClient
+          initialSettings={BASE_SETTINGS}
+          user={{ id: "user-1", email: "ola@forfit.pl", displayName: "Ola", isDemo: false }}
+        />
+      </LocaleProvider>
+    );
+
+    const plBtn = screen.getByRole("button", { name: /Polski/i });
+    const enBtn = screen.getByRole("button", { name: /English/i });
+
+    expect(plBtn).toHaveAttribute("aria-pressed", "true");
+    expect(enBtn).toHaveAttribute("aria-pressed", "false");
+    expect(enBtn.className).toContain("min-h-11");
+    expect(enBtn.className).toContain("focus-visible:outline");
+
+    await user.click(enBtn);
+
+    expect(document.documentElement.lang).toBe("en");
+    expect(enBtn).toHaveAttribute("aria-pressed", "true");
+    expect(plBtn).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Settings" })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Water goal (ml)")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Save settings" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Sign out" })
+    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ locale: "en" }),
+      });
+      expect(refreshMock).toHaveBeenCalled();
+    });
+
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        ok: true,
+        data: { settings: { ...BASE_SETTINGS, locale: "pl" } },
+      }),
+    });
+
+    await user.click(plBtn);
+
+    expect(document.documentElement.lang).toBe("pl");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Ustawienia" })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Cel wody (ml)")).toBeInTheDocument();
+  });
+
+  it("rolls back optimistic locale switch and displays error banner when PATCH /api/settings fails", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({
+        ok: false,
+        code: "INTERNAL_ERROR",
+        message: "Nie udało się zapisać ustawień.",
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <LocaleProvider initialLocale="pl">
+        <SettingsClient
+          initialSettings={BASE_SETTINGS}
+          user={{ id: "user-1", email: "ola@forfit.pl", displayName: "Ola", isDemo: false }}
+        />
+      </LocaleProvider>
+    );
+
+    await user.click(screen.getByRole("button", { name: /English/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Nie udało się zapisać ustawień."
+    );
+    expect(document.documentElement.lang).toBe("pl");
+    expect(screen.getByRole("button", { name: /Polski/i })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Ustawienia" })
+    ).toBeInTheDocument();
   });
 });

@@ -3,7 +3,7 @@
 ## Stack & Domain Overview
 - **Primary stack**: Next.js 16 (App Router) + React 19 + TypeScript 5 (`strict: true`, `noUncheckedIndexedAccess: true`) + Tailwind CSS v4 + Zod + Drizzle ORM (`@libsql/client`) + `web-push`
 - **Database**: Zero-Docker local SQLite (`file:./data/forfit.db`) and Turso LibSQL (`libsql://...`)
-- **Language Policy**: All end-user UI copy, exercise names/cues, rescue routines, badges, API error messages, and push notifications MUST be in **Polish (`pl-PL`)**. Code, symbols, commits, specs, ADRs, and `.sdlc/` artifacts MUST be in **English**.
+- **Language Policy**: End-user UI copy, seeded domain catalog (49 system exercises + cues, 4 rescue routines + steps, 6 badges, weekly challenges), API error messages, and Web Push notifications support bilingual **Polish (`pl-PL`, default)** and **English (`en`)** via slug-keyed dictionaries in `src/lib/i18n/`. Locale is persisted per user in `user_settings.locale` and mirrored in the `forfit_locale` cookie (`SameSite=Lax`, `Path=/`, preserved across logout). User-authored free text (custom exercises, templates, notes) remains untouched as entered. Code, symbols, commits, specs, ADRs, and `.sdlc/` artifacts MUST be in **English**.
 
 ## Canonical Verification Commands
 - Install: `npm install`

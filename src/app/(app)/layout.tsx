@@ -22,7 +22,7 @@ export default async function AuthenticatedAppLayout({
 
   return (
     <div className="min-h-[100dvh] bg-canvas text-ink pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:pb-0">
-      <SwAndThemeSync theme={settings.theme} />
+      <SwAndThemeSync theme={settings.theme} locale={settings.locale} />
       <TopQuickNav
         primarySlot={
           <BottomTabBar nutritionEnabled={settings.nutritionEnabled} />

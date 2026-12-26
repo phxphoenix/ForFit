@@ -85,6 +85,7 @@ export const userSettings = sqliteTable("user_settings", {
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
   theme: text("theme").$type<"light" | "dark">().notNull().default("light"),
+  locale: text("locale").$type<"pl" | "en">().notNull().default("pl"),
   targetSessionsPerWeek: integer("target_sessions_per_week").notNull().default(3),
   nutritionEnabled: integer("nutrition_enabled", { mode: "boolean" })
     .notNull()

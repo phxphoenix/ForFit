@@ -6,6 +6,7 @@ import type { ExerciseDto } from "@/features/exercises/contracts";
 import { ExerciseIllustration } from "@/features/exercises/components/ExerciseIllustration";
 import { QuickSwapSheet } from "@/features/exercises/components/QuickSwapSheet";
 import { ExerciseLibraryClient } from "@/features/exercises/components/ExerciseLibraryClient";
+import { LocaleProvider } from "@/lib/i18n";
 
 const ALL_SEEDED_POSE_KEYS = [
   "arm-curl",
@@ -233,5 +234,90 @@ describe("Exercises UI Components (S5)", () => {
     expect(
       screen.queryByText("Przysiad klasyczny bez obciążenia")
     ).not.toBeInTheDocument();
+  });
+
+  it("renders ExerciseLibraryClient, QuickSwapSheet, media alt, and ExerciseIllustration in English while keeping custom exercises verbatim", async () => {
+    const user = userEvent.setup();
+    const customExercise: ExerciseDto = {
+      id: "custom-1",
+      slug: "custom-1",
+      namePl: "Mój specjalny ruch",
+      movementPattern: "CORE",
+      primaryMuscle: "CORE",
+      equipment: "BODYWEIGHT",
+      setType: "BODYWEIGHT",
+      cuesPl: ["Moja własna wskazówka."],
+      svgPoseKey: "plank",
+      videoUrl: null,
+      isSystem: false,
+    };
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ok: true,
+        data: {
+          sourceExercise: {
+            ...SAMPLE_EXERCISES[0]!,
+            namePl: "Seated Chest Press Machine",
+          },
+          alternatives: [
+            {
+              ...SAMPLE_EXERCISES[1]!,
+              namePl: "Flat Dumbbell Bench Press",
+            },
+          ],
+        },
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = render(
+      <LocaleProvider initialLocale="en">
+        <ExerciseLibraryClient
+          initialExercises={[...SAMPLE_EXERCISES, customExercise]}
+        />
+      </LocaleProvider>
+    );
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Exercise library" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("searchbox", { name: /Search exercises/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Seated Chest Press Machine")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Mój specjalny ruch")).toBeInTheDocument();
+    expect(screen.getByText("Moja własna wskazówka.")).toBeInTheDocument();
+
+    // Localized video alt text and SVG illustration aria-label
+    const atelierVideo = container.querySelector(
+      'video[data-media-source="atelier"]'
+    );
+    expect(atelierVideo?.getAttribute("aria-label")).toContain(
+      "Technique animation:"
+    );
+    expect(
+      screen.getByRole("img", {
+        name: "Technique illustration: Mój specjalny ruch",
+      })
+    ).toBeInTheDocument();
+
+    // Open QuickSwapSheet and confirm English copy
+    const viewAltBtns = screen.getAllByRole("button", {
+      name: /View alternatives/i,
+    });
+    await user.click(viewAltBtns[0]!);
+
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText("Machine busy? Pick an alternative")
+    ).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText("Flat Dumbbell Bench Press")
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText("Swap")).toBeInTheDocument();
   });
 });

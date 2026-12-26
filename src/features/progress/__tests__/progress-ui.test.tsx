@@ -7,6 +7,7 @@ import type {
   BodyMetricsSummaryDto,
   ExerciseProgressDto,
 } from "@/features/progress/contracts";
+import { LocaleProvider } from "@/lib/i18n/client";
 
 const SAMPLE_EXERCISES = [
   {
@@ -365,5 +366,97 @@ describe("ProgressClient UI (/postepy)", () => {
 
     expect(firstPointBtn.getAttribute("aria-pressed")).toBe("true");
     expect(screen.getAllByText(/30\.4 kg/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders English UI chrome, PR cards, body metric labels, en-GB dates, and SVG chart aria-labels under LocaleProvider('en')", async () => {
+    const user = userEvent.setup();
+    const enProgress: ExerciseProgressDto = {
+      ...INITIAL_PROGRESS,
+      exercises: [
+        {
+          ...SAMPLE_EXERCISES[0]!,
+          namePl: "Flat Dumbbell Bench Press",
+        },
+        {
+          ...SAMPLE_EXERCISES[1]!,
+          namePl: "Incline Treadmill Brisk Walk",
+        },
+      ],
+      selectedExercise: {
+        ...SAMPLE_EXERCISES[0]!,
+        namePl: "Flat Dumbbell Bench Press",
+      },
+    };
+
+    render(
+      <LocaleProvider initialLocale="en">
+        <ProgressClient
+          initialProgress={enProgress}
+          initialMetrics={INITIAL_METRICS}
+          defaultDate="2026-12-04"
+        />
+      </LocaleProvider>
+    );
+
+    expect(
+      screen.getByRole("heading", { name: /Progress & measurements/i })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: /Exercise progression/i })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: /Body weight & measurements/i })
+    ).toBeTruthy();
+
+    // Localized PR cards & table headers
+    expect(screen.getByText("Personal records (PR)")).toBeTruthy();
+    expect(screen.getByText("Est. 1RM (Epley)")).toBeTruthy();
+    expect(screen.getByText("Best volume")).toBeTruthy();
+    expect(screen.getByText("Date")).toBeTruthy();
+    expect(screen.getByText("Details")).toBeTruthy();
+
+    // Localized SVG chart role="img" aria-labels
+    const charts = screen.getAllByRole("img");
+    expect(charts.length).toBeGreaterThanOrEqual(2);
+    expect(charts[0]!.getAttribute("aria-label")).toMatch(
+      /Progress chart for Flat Dumbbell Bench Press: Est\. 1RM \(e1RM\)\. Points: 2\./
+    );
+    expect(charts[1]!.getAttribute("aria-label")).toMatch(
+      /Measurement chart \(Body weight\) with 7-day moving average\. Measurements: 2\./
+    );
+
+    // en-GB short date labels & chart legend
+    expect(
+      screen.getByRole("button", { name: /24\/11: 30\.4 kg/i })
+    ).toBeTruthy();
+    expect(screen.getAllByText("PR level").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Points: 2").length).toBeGreaterThanOrEqual(1);
+
+    // Body metric tabs & empty state copy in English
+    expect(screen.getByRole("button", { name: "Body weight" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Arm" }));
+    expect(
+      screen.getByText(/No saved measurements for “Arm”/i)
+    ).toBeTruthy();
+
+    // Ergonomics preserved on decimal inputs & submit button
+    const weightInput = screen.getByLabelText("Body weight (kg)");
+    expect(weightInput.className).toContain("text-base");
+    expect(weightInput.getAttribute("inputmode")).toBe("decimal");
+    const submitBtn = screen.getByRole("button", { name: "Save measurement" });
+    expect(submitBtn.className).toContain("min-h-11");
+
+    // Client-side validation error translated to English
+    await user.click(submitBtn);
+    expect(screen.getByRole("alert").textContent).toMatch(
+      /Enter at least one body measurement/i
+    );
+
+    // History delete aria-label in English
+    expect(
+      screen.getByRole("button", {
+        name: "Delete measurement from 2026-11-25",
+      })
+    ).toBeTruthy();
   });
 });

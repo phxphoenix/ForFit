@@ -9,6 +9,7 @@ import type {
   WorkoutTemplateDto,
 } from "@/features/workouts/contracts";
 import { WorkoutLoggerClient } from "@/features/workouts/components/WorkoutLoggerClient";
+import { LocaleProvider } from "@/lib/i18n";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
@@ -711,5 +712,232 @@ describe("WorkoutLoggerClient UI (S4)", () => {
         name: /Wstrzymaj animację techniki/i,
       })
     ).toBeInTheDocument();
+  });
+
+  it("renders full English workout studio, rest timer, Cinema Lightbox, picker search, and preserves user-authored text verbatim (AC-3, AC-4)", async () => {
+    const user = userEvent.setup();
+    const userId = "user-ui-en";
+
+    const customExercise: ExerciseDto = {
+      id: "ex-custom-user-1",
+      slug: "moj-wlasny-chwyt-talerza",
+      namePl: "Mój własny chwyt talerza",
+      movementPattern: "CARRY_CONDITIONING",
+      primaryMuscle: "CORE",
+      equipment: "FREE_WEIGHT",
+      setType: "TIMED",
+      cuesPl: ["Trzymaj talerz blisko klatki."],
+      svgPoseKey: "carry",
+      videoUrl: null,
+      isSystem: false,
+    };
+
+    const customTemplate: WorkoutTemplateDto = {
+      id: "tpl-custom-en",
+      namePl: "Mój autorski plan Push",
+      descriptionPl: "Notatka właściciela bez tłumaczenia",
+      estimatedMinutes: 35,
+      createdAt: "2026-12-01T10:00:00.000Z",
+      updatedAt: "2026-12-01T10:00:00.000Z",
+      items: [
+        {
+          id: "en-item-1",
+          exerciseId: DUMBBELL_CHEST.id,
+          sortOrder: 1,
+          targetSets: 1,
+          defaultRestSec: 90,
+          exercise: DUMBBELL_CHEST,
+        },
+        {
+          id: "en-item-2",
+          exerciseId: customExercise.id,
+          sortOrder: 2,
+          targetSets: 1,
+          defaultRestSec: 60,
+          exercise: customExercise,
+        },
+      ],
+    };
+
+    const recentSession: WorkoutSessionDto = {
+      id: "sess-en-1",
+      templateId: customTemplate.id,
+      rescueRoutineId: null,
+      sessionType: "STANDARD",
+      status: "COMPLETED",
+      titlePl: "Własna sesja wieczorna",
+      localDate: "2026-12-03",
+      startedAt: "2026-12-03T18:00:00.000Z",
+      completedAt: "2026-12-03T18:35:00.000Z",
+      durationSec: 2100,
+      notesPl: "Świetne samopoczucie",
+      sets: [
+        {
+          id: "s-en-1",
+          exerciseId: DUMBBELL_CHEST.id,
+          exerciseNamePl: DUMBBELL_CHEST.namePl,
+          setType: "STRENGTH",
+          setOrder: 1,
+          reps: 10,
+          weightKg: 20,
+          durationSec: null,
+          distanceMeters: null,
+          completed: true,
+        },
+        {
+          id: "s-en-2",
+          exerciseId: customExercise.id,
+          exerciseNamePl: customExercise.namePl,
+          setType: "TIMED",
+          setOrder: 1,
+          reps: null,
+          weightKg: null,
+          durationSec: 40,
+          distanceMeters: null,
+          completed: true,
+        },
+      ],
+    };
+
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      configurable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: true,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({ ok: true, data: { previousByExerciseId: {} } }),
+          { status: 200 }
+        )
+      )
+    );
+
+    render(
+      <LocaleProvider initialLocale="en">
+        <WorkoutLoggerClient
+          userId={userId}
+          initialTemplates={[customTemplate]}
+          initialExercises={[MACHINE_CHEST, DUMBBELL_CHEST, customExercise]}
+          initialSessions={[recentSession]}
+          initialPreviousByExerciseId={{}}
+        />
+      </LocaleProvider>
+    );
+
+    // 1. Header, templates, history in English; user-authored titles & custom exercise kept verbatim
+    expect(
+      screen.getByRole("heading", { name: "Workout" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Your workout templates")).toBeInTheDocument();
+    expect(screen.getByText("Mój autorski plan Push")).toBeInTheDocument();
+    expect(
+      screen.getByText("Notatka właściciela bez tłumaczenia")
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/Flat Dumbbell Bench Press/i).length
+    ).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/Mój własny chwyt talerza/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("Własna sesja wieczorna")).toBeInTheDocument();
+    expect(screen.getByText(/2 sets/i)).toBeInTheDocument();
+
+    // 2. Start template -> Active Workout Studio in English
+    await user.click(
+      screen.getByRole("button", {
+        name: /Start workout: Mój autorski plan Push/i,
+      })
+    );
+
+    expect(screen.getByText(/Draft saved locally/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Discard workout/i })
+    ).toBeInTheDocument();
+
+    // System exercise cues & modality badges translated; custom exercise cue preserved verbatim
+    expect(screen.getAllByText("Free weights").length).toBeGreaterThanOrEqual(
+      2
+    );
+    expect(screen.getByText("Strength (kg × reps)")).toBeInTheDocument();
+    expect(screen.getByText(/Trzymaj talerz blisko klatki/i)).toBeInTheDocument();
+
+    // 3. Rest Timer Bar (Turrell Oculus) in English with >=44px targets & tabular-nums
+    const timerSection = screen.getByLabelText("Rest timer between sets");
+    expect(timerSection).toBeInTheDocument();
+    expect(screen.getByText("Turrell Oculus")).toBeInTheDocument();
+    expect(screen.getByText("Rest timer")).toBeInTheDocument();
+    expect(screen.getByText("Ready to rest")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Subtract 15 seconds from rest/i }).className
+    ).toContain("min-h-11");
+    expect(
+      screen.getByRole("button", { name: /Reset rest timer/i })
+    ).toHaveTextContent("Skip rest");
+
+    // 4. Add-exercise picker search matches translated English name
+    await user.click(
+      screen.getByRole("button", { name: /Add exercise to workout/i })
+    );
+    const searchInput = screen.getByRole("searchbox", {
+      name: /Search exercise to add/i,
+    });
+    await user.type(searchInput, "Seated Chest Press");
+    expect(
+      screen.getByRole("button", { name: /Seated Chest Press Machine/i })
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: /Close exercise picker/i })
+    );
+
+    // 5. Cinema Lightbox in English
+    await user.click(
+      screen.getByRole("button", {
+        name: /Video technique preview: Flat Dumbbell Bench Press/i,
+      })
+    );
+    const dialog = screen.getByRole("dialog", {
+      name: /Flat Dumbbell Bench Press/i,
+    });
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByText("Key cues")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Play technique animation/i })
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Close/i }));
+
+    // 6. Client validation & user note preservation
+    const notesInput = screen.getByLabelText(/Workout notes/i);
+    await user.type(notesInput, "Felt steady today");
+    expect((notesInput as HTMLTextAreaElement).value).toBe("Felt steady today");
+
+    await user.click(screen.getByRole("button", { name: /Finish workout/i }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Mark at least one set as completed before saving."
+    );
+
+    // 7. Complete set & verify English status + timer running
+    const completeBtn = screen.getByRole("button", {
+      name: /Mark set 1 as completed, Flat Dumbbell Bench Press/i,
+    });
+    await user.click(completeBtn);
+    expect(completeBtn).toHaveTextContent("Done");
+    expect(screen.getByText("Rest in progress")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+
+    // 8. Discard workout -> English notice
+    await user.click(
+      screen.getByRole("button", { name: /Discard workout/i })
+    );
+    expect(screen.getByText("Workout draft discarded.")).toBeInTheDocument();
   });
 });

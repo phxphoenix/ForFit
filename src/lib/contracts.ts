@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { isValidIsoDateString, validateIanaTimezone } from "@/lib/dates";
+import { LocaleSchema, type Locale } from "@/lib/i18n/config";
+
+export { LocaleSchema, type Locale };
 
 export const MovementPatternSchema = z.enum([
   "HORIZONTAL_PUSH",
@@ -108,6 +111,7 @@ export type RegisterPayload = z.infer<typeof RegisterSchema>;
 
 export const UserSettingsValuesSchema = z.object({
   theme: ThemeSchema,
+  locale: LocaleSchema,
   targetSessionsPerWeek: z
     .number({ invalid_type_error: "Podaj liczbę treningów w tygodniu." })
     .int("Liczba treningów musi być liczbą całkowitą.")
@@ -142,6 +146,7 @@ export type UpdateSettingsInput = z.infer<typeof UpdateSettingsSchema>;
 export type UserSettingsDto = {
   userId: string;
   theme: ThemeMode;
+  locale: Locale;
   targetSessionsPerWeek: number;
   nutritionEnabled: boolean;
   waterGoalMl: number;

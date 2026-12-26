@@ -5,6 +5,11 @@ import { hydrationLogs, nutritionLogs } from "@/db/schema";
 import { getUserSettings } from "@/features/settings/server/settings-service";
 import { NotFoundError, ValidationError, zodErrorToFieldErrors } from "@/lib/api";
 import { getLocalDateString } from "@/lib/dates";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import {
+  localizeErrorMessage,
+  localizeFieldErrors,
+} from "@/lib/i18n/messages/errors";
 import {
   IsoDateSchema,
   NutritionDeleteInputSchema,
@@ -27,14 +32,22 @@ function roundMacro(value: number): number {
 export async function getDailyNutritionSummary(
   db: AppDb,
   userId: string,
-  dateStr?: string
+  dateStr?: string,
+  locale?: Locale
 ): Promise<DailyNutritionSummaryDto> {
   if (dateStr !== undefined) {
     const dateParsed = IsoDateSchema.safeParse(dateStr);
     if (!dateParsed.success) {
+      const effectiveLocale = locale ?? DEFAULT_LOCALE;
       throw new ValidationError(
-        "Podaj poprawną datę w formacie RRRR-MM-DD.",
-        zodErrorToFieldErrors(dateParsed.error)
+        localizeErrorMessage(
+          "Podaj poprawną datę w formacie RRRR-MM-DD.",
+          effectiveLocale
+        ),
+        localizeFieldErrors(
+          zodErrorToFieldErrors(dateParsed.error),
+          effectiveLocale
+        )
       );
     }
   }
@@ -136,13 +149,18 @@ export async function getDailyNutritionSummary(
 export async function logNutritionOrHydration(
   db: AppDb,
   userId: string,
-  input: NutritionLogInput
+  input: NutritionLogInput,
+  locale?: Locale
 ): Promise<DailyNutritionSummaryDto> {
   const parsed = NutritionLogInputSchema.safeParse(input);
   if (!parsed.success) {
+    const effectiveLocale = locale ?? DEFAULT_LOCALE;
     throw new ValidationError(
-      "Sprawdź poprawność wprowadzonych danych.",
-      zodErrorToFieldErrors(parsed.error)
+      localizeErrorMessage(
+        "Sprawdź poprawność wprowadzonych danych.",
+        effectiveLocale
+      ),
+      localizeFieldErrors(zodErrorToFieldErrors(parsed.error), effectiveLocale)
     );
   }
 
@@ -202,13 +220,18 @@ export async function logNutritionOrHydration(
 export async function deleteNutritionOrHydrationEntry(
   db: AppDb,
   userId: string,
-  input: NutritionDeleteInput
+  input: NutritionDeleteInput,
+  locale?: Locale
 ): Promise<DailyNutritionSummaryDto> {
   const parsed = NutritionDeleteInputSchema.safeParse(input);
   if (!parsed.success) {
+    const effectiveLocale = locale ?? DEFAULT_LOCALE;
     throw new ValidationError(
-      "Sprawdź poprawność żądania usunięcia wpisu.",
-      zodErrorToFieldErrors(parsed.error)
+      localizeErrorMessage(
+        "Sprawdź poprawność żądania usunięcia wpisu.",
+        effectiveLocale
+      ),
+      localizeFieldErrors(zodErrorToFieldErrors(parsed.error), effectiveLocale)
     );
   }
 
@@ -224,9 +247,12 @@ export async function deleteNutritionOrHydrationEntry(
     });
 
   if (deletedRows.length === 0) {
-    throw new NotFoundError("Nie znaleziono wpisu do usunięcia.");
+    const effectiveLocale = locale ?? DEFAULT_LOCALE;
+    throw new NotFoundError(
+      localizeErrorMessage("Nie znaleziono wpisu do usunięcia.", effectiveLocale)
+    );
   }
 
   const targetDate = logDate ?? deletedRows[0]!.logDate;
-  return getDailyNutritionSummary(db, userId, targetDate);
+  return getDailyNutritionSummary(db, userId, targetDate, locale);
 }

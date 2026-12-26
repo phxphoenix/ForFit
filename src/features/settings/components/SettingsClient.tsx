@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, Droplets, LogOut, Moon, Sun, Target } from "lucide-react";
+import { Bell, Droplets, Globe, LogOut, Moon, Sun, Target } from "lucide-react";
 import {
   ActionButton,
   EditorialHeader,
@@ -13,6 +13,12 @@ import {
 } from "@/components/ui/editorial-primitives";
 import { FOCUS_RING_CLASS } from "@/components/ui/theme-constants";
 import type { ThemeMode, UserSettingsDto } from "@/lib/contracts";
+import {
+  persistLocaleCookieClient,
+  useLocale,
+  type Locale,
+} from "@/lib/i18n";
+import { getSettingsMessages } from "@/lib/i18n/messages/settings";
 
 type SettingsClientProps = {
   initialSettings: UserSettingsDto;
@@ -24,13 +30,13 @@ type SettingsClientProps = {
   };
 };
 
-const TIMEZONE_OPTIONS = [
-  { value: "Europe/Warsaw", label: "Polska (Europe/Warsaw)" },
-  { value: "Europe/Berlin", label: "Europa Środkowa (Europe/Berlin)" },
-  { value: "Europe/London", label: "Londyn (Europe/London)" },
-  { value: "UTC", label: "UTC" },
-  { value: "America/New_York", label: "Nowy Jork (America/New_York)" },
-];
+const TIMEZONE_VALUES = [
+  "Europe/Warsaw",
+  "Europe/Berlin",
+  "Europe/London",
+  "UTC",
+  "America/New_York",
+] as const;
 
 type ApiResponseShape =
   | { ok: true; data: { settings: UserSettingsDto } }
@@ -41,10 +47,26 @@ type ApiResponseShape =
       fieldErrors?: Record<string, string[]>;
     };
 
+function syncDocumentTheme(theme: ThemeMode): void {
+  if (typeof document !== "undefined") {
+    document.documentElement.dataset.theme = theme;
+  }
+}
+
+function syncDocumentLang(locale: Locale): void {
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = locale;
+  }
+}
+
 export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
   const router = useRouter();
+  const { setLocale } = useLocale();
 
   const [theme, setTheme] = useState<ThemeMode>(initialSettings.theme);
+  const [selectedLocale, setSelectedLocale] = useState<Locale>(
+    initialSettings.locale
+  );
   const [targetSessionsPerWeek, setTargetSessionsPerWeek] = useState<number>(
     initialSettings.targetSessionsPerWeek
   );
@@ -73,10 +95,13 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const t = getSettingsMessages(selectedLocale);
+
   async function persistSettings(
     payload: Record<string, unknown>,
-    successMsg: string
-  ) {
+    successMsg: string,
+    fallbackLocale: Locale = selectedLocale
+  ): Promise<boolean> {
     setErrorMessage(null);
     setStatusMessage(null);
     setIsSaving(true);
@@ -93,30 +118,62 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
           ? Object.values(failure.fieldErrors)[0]?.[0]
           : undefined;
         setErrorMessage(
-          firstFieldErr ?? failure.message ?? "Nie udało się zapisać ustawień."
+          firstFieldErr ??
+            failure.message ??
+            getSettingsMessages(fallbackLocale).status.saveFailed
         );
-        return;
+        return false;
       }
       setStatusMessage(successMsg);
       router.refresh();
+      return true;
     } catch {
-      setErrorMessage("Brak połączenia z serwerem. Spróbuj ponownie.");
+      setErrorMessage(getSettingsMessages(fallbackLocale).status.networkError);
+      return false;
     } finally {
       setIsSaving(false);
     }
   }
 
   async function handleThemeSwitch(nextTheme: ThemeMode) {
+    if (isSaving || isLoggingOut) return;
+    const prevTheme = theme;
     setTheme(nextTheme);
-    if (typeof document !== "undefined") {
-      document.documentElement.dataset.theme = nextTheme;
-    }
-    await persistSettings(
+    syncDocumentTheme(nextTheme);
+    const ok = await persistSettings(
       { theme: nextTheme },
-      nextTheme === "dark"
-        ? "Włączono motyw Ciemny · Nocny Skyspace."
-        : "Włączono motyw Jasny · Wapienny Dzień."
+      nextTheme === "dark" ? t.theme.switchedToDark : t.theme.switchedToLight
     );
+    if (!ok) {
+      setTheme(prevTheme);
+      syncDocumentTheme(prevTheme);
+    }
+  }
+
+  async function handleLocaleSwitch(nextLocale: Locale) {
+    if (nextLocale === selectedLocale || isSaving || isLoggingOut) return;
+    const prevLocale = selectedLocale;
+    const nextMessages = getSettingsMessages(nextLocale);
+
+    setSelectedLocale(nextLocale);
+    setLocale(nextLocale);
+    persistLocaleCookieClient(nextLocale);
+    syncDocumentLang(nextLocale);
+
+    const ok = await persistSettings(
+      { locale: nextLocale },
+      nextLocale === "en"
+        ? nextMessages.language.switchedToEn
+        : nextMessages.language.switchedToPl,
+      prevLocale
+    );
+
+    if (!ok) {
+      setSelectedLocale(prevLocale);
+      setLocale(prevLocale);
+      persistLocaleCookieClient(prevLocale);
+      syncDocumentLang(prevLocale);
+    }
   }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -129,6 +186,7 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
     await persistSettings(
       {
         theme,
+        locale: selectedLocale,
         targetSessionsPerWeek,
         nutritionEnabled,
         waterGoalMl: Number.isFinite(parsedWater) ? parsedWater : -1,
@@ -138,7 +196,7 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
         quietHoursEnd,
         timezone,
       },
-      "Ustawienia zostały zapisane."
+      t.status.saved
     );
   }
 
@@ -151,23 +209,29 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
       router.push("/login");
       router.refresh();
     } catch {
-      setErrorMessage("Nie udało się wylogować. Spróbuj ponownie.");
+      setErrorMessage(t.status.logoutFailed);
       setIsLoggingOut(false);
     }
   }
 
-  const timezoneKnown = TIMEZONE_OPTIONS.some((opt) => opt.value === timezone);
+  const timezoneOptions = TIMEZONE_VALUES.map((value) => ({
+    value,
+    label: t.reminders.timezones[value],
+  }));
+  const timezoneKnown = TIMEZONE_VALUES.some((val) => val === timezone);
 
   return (
     <div className="flex flex-col gap-6 pb-8">
       <EditorialHeader
-        eyebrow="Ustawienia Pawilonu"
-        title="Ustawienia"
-        lead={`${user.displayName} (${user.email})${user.isDemo ? " · Konto Demo" : ""}`}
+        eyebrow={t.header.eyebrow}
+        title={t.header.title}
+        lead={`${user.displayName} (${user.email})${user.isDemo ? t.header.demoSuffix : ""}`}
       />
 
       {errorMessage ? (
-        <StatusBanner tone="danger">{errorMessage}</StatusBanner>
+        <StatusBanner tone="danger" role="alert">
+          {errorMessage}
+        </StatusBanner>
       ) : null}
 
       {statusMessage ? (
@@ -178,17 +242,16 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
       <EditorialSurface variant="slab" padding="lg">
         <section aria-labelledby="settings-theme-heading">
           <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-terracotta">
-            Polaryzacja światła
+            {t.theme.eyebrow}
           </p>
           <h2
             id="settings-theme-heading"
             className="mt-1 font-display text-xl font-bold tracking-[-0.02em] text-ink"
           >
-            Wygląd i spokój oczu
+            {t.theme.title}
           </h2>
           <p className="mt-1 text-sm leading-relaxed text-muted">
-            Wybierz jasny tynk wapienny lub ciemny nocny skyspace dopasowany do
-            pory dnia.
+            {t.theme.description}
           </p>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <button
@@ -207,11 +270,9 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
               />
               <div className="flex flex-col">
                 <span className="text-sm font-semibold text-ink">
-                  Jasny · Wapienny Dzień
+                  {t.theme.lightLabel}
                 </span>
-                <span className="text-xs text-muted">
-                  Słoneczny tynk wapienny i błękit pruski
-                </span>
+                <span className="text-xs text-muted">{t.theme.lightSub}</span>
               </div>
             </button>
 
@@ -231,11 +292,85 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
               />
               <div className="flex flex-col">
                 <span className="text-sm font-semibold text-ink">
-                  Ciemny · Nocny Skyspace
+                  {t.theme.darkLabel}
                 </span>
-                <span className="text-xs text-muted">
-                  Nocny bazalt i ciepły bursztyn
+                <span className="text-xs text-muted">{t.theme.darkSub}</span>
+              </div>
+            </button>
+          </div>
+        </section>
+      </EditorialSurface>
+
+      {/* Language Switcher */}
+      <EditorialSurface variant="slab" padding="lg">
+        <section aria-labelledby="settings-language-heading">
+          <div className="flex items-center gap-2.5">
+            <Globe className="h-5 w-5 text-primary" aria-hidden="true" />
+            <div>
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-terracotta">
+                {t.language.eyebrow}
+              </p>
+              <h2
+                id="settings-language-heading"
+                className="font-display text-xl font-bold tracking-[-0.02em] text-ink"
+              >
+                {t.language.title}
+              </h2>
+            </div>
+          </div>
+          <p className="mt-1 text-sm leading-relaxed text-muted">
+            {t.language.description}
+          </p>
+          <div
+            role="group"
+            aria-label={t.language.groupAriaLabel}
+            className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2"
+          >
+            <button
+              type="button"
+              onClick={() => void handleLocaleSwitch("pl")}
+              aria-pressed={selectedLocale === "pl"}
+              className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-[var(--ui-radius-sm)] border px-4 py-3.5 text-left transition-colors ${FOCUS_RING_CLASS} ${
+                selectedLocale === "pl"
+                  ? "border-primary border-l-4 border-l-brass bg-accent-soft text-ink"
+                  : "border-border-subtle bg-canvas text-muted hover:border-primary hover:text-ink"
+              }`}
+            >
+              <span
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--ui-radius-sm)] border border-border-subtle bg-surface font-mono text-xs font-semibold text-ink"
+                aria-hidden="true"
+              >
+                PL
+              </span>
+              <div className="flex flex-col">
+                <span className="text-sm font-semibold text-ink">
+                  {t.language.plLabel}
                 </span>
+                <span className="text-xs text-muted">{t.language.plSub}</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleLocaleSwitch("en")}
+              aria-pressed={selectedLocale === "en"}
+              className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-[var(--ui-radius-sm)] border px-4 py-3.5 text-left transition-colors ${FOCUS_RING_CLASS} ${
+                selectedLocale === "en"
+                  ? "border-primary border-l-4 border-l-brass bg-accent-soft text-ink"
+                  : "border-border-subtle bg-canvas text-muted hover:border-primary hover:text-ink"
+              }`}
+            >
+              <span
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--ui-radius-sm)] border border-border-subtle bg-surface font-mono text-xs font-semibold text-ink"
+                aria-hidden="true"
+              >
+                EN
+              </span>
+              <div className="flex flex-col">
+                <span className="text-sm font-semibold text-ink">
+                  {t.language.enLabel}
+                </span>
+                <span className="text-xs text-muted">{t.language.enSub}</span>
               </div>
             </button>
           </div>
@@ -255,23 +390,22 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
                 <Target className="h-5 w-5 text-primary" aria-hidden="true" />
                 <div>
                   <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-terracotta">
-                    Kolumnada tygodnia
+                    {t.rhythm.eyebrow}
                   </p>
                   <h2
                     id="settings-rhythm-heading"
                     className="font-display text-lg font-bold tracking-[-0.02em] text-ink"
                   >
-                    Tygodniowy rytm treningów
+                    {t.rhythm.title}
                   </h2>
                 </div>
               </div>
               <p className="mt-2 text-sm leading-relaxed text-muted">
-                Wybierz cel od 1 do 6 sesji tygodniowo. Co najmniej 1 dzień
-                zawsze zostaje na spokojną regenerację.
+                {t.rhythm.description}
               </p>
               <div
                 role="group"
-                aria-label="Docelowa liczba treningów w tygodniu"
+                aria-label={t.rhythm.groupAriaLabel}
                 className="mt-4 grid grid-cols-6 gap-2"
               >
                 {[1, 2, 3, 4, 5, 6].map((count) => {
@@ -311,17 +445,16 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
                   />
                   <div>
                     <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-terracotta">
-                      Cysterna i Białko
+                      {t.nutrition.eyebrow}
                     </p>
                     <h2
                       id="settings-nutrition-heading"
                       className="font-display text-lg font-bold tracking-[-0.02em] text-ink"
                     >
-                      Nawodnienie i lekkie makro
+                      {t.nutrition.title}
                     </h2>
                     <p className="mt-1 text-sm leading-relaxed text-muted">
-                      Gdy wyłączysz moduł, zniknie z ekranu Dzisiaj i nawigacji,
-                      a dotychczasowe wpisy pozostaną bezpieczne.
+                      {t.nutrition.description}
                     </p>
                   </div>
                 </div>
@@ -330,7 +463,7 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
                   type="button"
                   role="switch"
                   aria-checked={nutritionEnabled}
-                  aria-label="Moduł żywienia i nawodnienia"
+                  aria-label={t.nutrition.switchAriaLabel}
                   onClick={() => setNutritionEnabled((prev) => !prev)}
                   className={`inline-flex min-h-11 min-w-16 shrink-0 cursor-pointer items-center rounded-full border px-1.5 transition-colors ${FOCUS_RING_CLASS} ${
                     nutritionEnabled
@@ -348,7 +481,7 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
                     htmlFor="settings-water-goal"
                     className="text-sm font-medium text-ink"
                   >
-                    Cel wody (ml)
+                    {t.nutrition.waterGoalLabel}
                   </label>
                   <EditorialInput
                     id="settings-water-goal"
@@ -369,7 +502,7 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
                     htmlFor="settings-protein-goal"
                     className="text-sm font-medium text-ink"
                   >
-                    Cel białka (g)
+                    {t.nutrition.proteinGoalLabel}
                   </label>
                   <EditorialInput
                     id="settings-protein-goal"
@@ -400,17 +533,16 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
                 />
                 <div>
                   <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-terracotta">
-                    Cisza i strefa czasu
+                    {t.reminders.eyebrow}
                   </p>
                   <h2
                     id="settings-reminders-heading"
                     className="font-display text-lg font-bold tracking-[-0.02em] text-ink"
                   >
-                    Spokojne przypomnienia i cisza nocna
+                    {t.reminders.title}
                   </h2>
                   <p className="mt-1 text-sm leading-relaxed text-muted">
-                    Nigdy nie wysyłamy powiadomień w dni odpoczynku, w ciszy
-                    nocnej ani po ukończonym już treningu.
+                    {t.reminders.description}
                   </p>
                 </div>
               </div>
@@ -419,7 +551,7 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
                 type="button"
                 role="switch"
                 aria-checked={remindersEnabled}
-                aria-label="Przypomnienia o treningu"
+                aria-label={t.reminders.switchAriaLabel}
                 onClick={() => setRemindersEnabled((prev) => !prev)}
                 className={`inline-flex min-h-11 min-w-16 shrink-0 cursor-pointer items-center rounded-full border px-1.5 transition-colors ${FOCUS_RING_CLASS} ${
                   remindersEnabled
@@ -437,7 +569,7 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
                   htmlFor="settings-quiet-start"
                   className="text-sm font-medium text-ink"
                 >
-                  Początek ciszy nocnej
+                  {t.reminders.quietStartLabel}
                 </label>
                 <EditorialInput
                   id="settings-quiet-start"
@@ -454,7 +586,7 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
                   htmlFor="settings-quiet-end"
                   className="text-sm font-medium text-ink"
                 >
-                  Koniec ciszy nocnej
+                  {t.reminders.quietEndLabel}
                 </label>
                 <EditorialInput
                   id="settings-quiet-end"
@@ -471,7 +603,7 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
                   htmlFor="settings-timezone"
                   className="text-sm font-medium text-ink"
                 >
-                  Strefa czasowa
+                  {t.reminders.timezoneLabel}
                 </label>
                 <EditorialSelect
                   id="settings-timezone"
@@ -479,7 +611,7 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
                   value={timezone}
                   onChange={(e) => setTimezone(e.target.value)}
                 >
-                  {TIMEZONE_OPTIONS.map((opt) => (
+                  {timezoneOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
                     </option>
@@ -500,7 +632,7 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
             disabled={isSaving || isLoggingOut}
             className="w-full sm:w-auto sm:min-w-56"
           >
-            {isSaving ? "Zapisywanie..." : "Zapisz ustawienia"}
+            {isSaving ? t.actions.saving : t.actions.save}
           </ActionButton>
 
           <ActionButton
@@ -511,7 +643,7 @@ export function SettingsClient({ initialSettings, user }: SettingsClientProps) {
             className="w-full sm:w-auto"
           >
             <LogOut className="h-4 w-4" aria-hidden="true" />
-            {isLoggingOut ? "Wylogowywanie..." : "Wyloguj się"}
+            {isLoggingOut ? t.actions.loggingOut : t.actions.logout}
           </ActionButton>
         </div>
       </form>

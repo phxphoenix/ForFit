@@ -41,15 +41,25 @@ import {
   resolveExerciseMedia,
   type ExerciseMediaEntry,
 } from "@/components/ui/theme-constants";
-import {
-  EQUIPMENT_LABELS_PL,
-  PRIMARY_MUSCLE_LABELS_PL,
-  SET_TYPE_LABELS_PL,
-  type ExerciseDto,
-} from "@/features/exercises/contracts";
+import { type ExerciseDto } from "@/features/exercises/contracts";
 import { ExerciseIllustration } from "@/features/exercises/components/ExerciseIllustration";
 import { QuickSwapSheet } from "@/features/exercises/components/QuickSwapSheet";
 import type { GamificationStateDto } from "@/features/gamification/contracts";
+import {
+  formatLocaleDate,
+  localizeErrorMessage,
+  toLocalizedLowerCase,
+  useLocale,
+  type Locale,
+} from "@/lib/i18n";
+import {
+  getEquipmentLabel,
+  getPrimaryMuscleLabel,
+  getSetTypeLabel,
+  localizeExercise,
+  localizeExerciseMediaAlt,
+} from "@/lib/i18n/catalog";
+import { getWorkoutsMessages } from "@/lib/i18n/messages/workouts";
 import {
   WorkoutSetInputSchema,
   getRestTimerStorageKey,
@@ -168,12 +178,12 @@ function createDraftExerciseSlot(
   };
 }
 
-function formatStartedTimePl(isoTimestamp: string): string {
+function formatStartedTime(isoTimestamp: string, locale: Locale): string {
   try {
-    return new Intl.DateTimeFormat("pl-PL", {
+    return formatLocaleDate(new Date(isoTimestamp), locale, {
       hour: "2-digit",
       minute: "2-digit",
-    }).format(new Date(isoTimestamp));
+    });
   } catch {
     return "";
   }
@@ -181,7 +191,8 @@ function formatStartedTimePl(isoTimestamp: string): string {
 
 function formatPreviousSetSummary(
   prev: PreviousExercisePerformanceDto,
-  setType: SetType
+  setType: SetType,
+  repsUnit: string
 ): string {
   const first = prev.sets[0];
   if (!first) {
@@ -191,7 +202,7 @@ function formatPreviousSetSummary(
     return `${first.weightKg ?? 0} kg × ${first.reps ?? 0} (${prev.lastSessionDate})`;
   }
   if (setType === "BODYWEIGHT") {
-    return `${first.reps ?? 0} powt. (${prev.lastSessionDate})`;
+    return `${first.reps ?? 0} ${repsUnit} (${prev.lastSessionDate})`;
   }
   if (setType === "TIMED") {
     return `${first.durationSec ?? 0} s (${prev.lastSessionDate})`;
@@ -201,7 +212,8 @@ function formatPreviousSetSummary(
 
 function formatPreviousRowCell(
   prevSet: PreviousExerciseSetDto | undefined,
-  setType: SetType
+  setType: SetType,
+  repsUnit: string
 ): string {
   if (!prevSet) {
     return "—";
@@ -210,7 +222,7 @@ function formatPreviousRowCell(
     return `${prevSet.weightKg ?? 0} kg × ${prevSet.reps ?? 0}`;
   }
   if (setType === "BODYWEIGHT") {
-    return `${prevSet.reps ?? 0} powt.`;
+    return `${prevSet.reps ?? 0} ${repsUnit}`;
   }
   if (setType === "TIMED") {
     return `${prevSet.durationSec ?? 0} s`;
@@ -218,16 +230,20 @@ function formatPreviousRowCell(
   return `${prevSet.durationSec ?? 0} s · ${prevSet.distanceMeters ?? 0} m`;
 }
 
-function formatDurationMinutesPl(durationSec: number): string {
+function formatDurationMinutes(durationSec: number): string {
   const mins = Math.max(1, Math.round(durationSec / 60));
   return `${mins} min`;
 }
 
-function extractApiError(body: ApiFailureShape, fallback: string): string {
+function extractApiError(
+  body: ApiFailureShape,
+  fallback: string,
+  locale: Locale
+): string {
   const firstField = body.fieldErrors
     ? Object.values(body.fieldErrors)[0]?.[0]
     : undefined;
-  return firstField ?? body.message ?? fallback;
+  return localizeErrorMessage(firstField ?? body.message ?? fallback, locale);
 }
 
 export function WorkoutLoggerClient({
@@ -239,6 +255,8 @@ export function WorkoutLoggerClient({
   requestedTemplateId = null,
 }: WorkoutLoggerClientProps) {
   const router = useRouter();
+  const { locale } = useLocale();
+  const t = getWorkoutsMessages(locale);
   const { draft, isHydrated, saveDraft, updateDraft, clearDraft } =
     useWorkoutDraft(userId);
   const timer = useWallClockTimer(getRestTimerStorageKey(userId));
@@ -314,20 +332,25 @@ export function WorkoutLoggerClient({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
+  const localizedExercises = useMemo(
+    () => initialExercises.map((ex) => localizeExercise(ex, locale)),
+    [initialExercises, locale]
+  );
+
   const exerciseById = useMemo(
-    () => new Map(initialExercises.map((ex) => [ex.id, ex])),
-    [initialExercises]
+    () => new Map(localizedExercises.map((ex) => [ex.id, ex])),
+    [localizedExercises]
   );
 
   const filteredPickerExercises = useMemo(() => {
-    const needle = exerciseSearch.trim().toLocaleLowerCase("pl-PL");
+    const needle = toLocalizedLowerCase(exerciseSearch.trim(), locale);
     if (!needle) {
-      return initialExercises;
+      return localizedExercises;
     }
-    return initialExercises.filter((ex) =>
-      ex.namePl.toLocaleLowerCase("pl-PL").includes(needle)
+    return localizedExercises.filter((ex) =>
+      toLocalizedLowerCase(ex.namePl, locale).includes(needle)
     );
-  }, [initialExercises, exerciseSearch]);
+  }, [localizedExercises, exerciseSearch, locale]);
 
   const sortedTemplates = useMemo(() => {
     if (!requestedTemplateId) {
@@ -402,12 +425,12 @@ export function WorkoutLoggerClient({
     setErrorMessage(null);
     setStatusMessage(null);
     const nowIso = new Date().toISOString();
-    const defaultEx = initialExercises[0];
+    const defaultEx = localizedExercises[0];
     const nextDraft: WorkoutDraft = {
       version: 1,
       userId,
       templateId: null,
-      titlePl: "Trening własny",
+      titlePl: t.draft.defaultEmptyTitle,
       notesPl: "",
       startedAt: nowIso,
       quickSwapsCount: 0,
@@ -435,7 +458,7 @@ export function WorkoutLoggerClient({
     const nowIso = new Date().toISOString();
     const slots: WorkoutDraftExercise[] = template.items.map((item) =>
       createDraftExerciseSlot(
-        item.exercise,
+        localizeExercise(item.exercise, locale),
         item.targetSets,
         item.defaultRestSec,
         previousMap[item.exerciseId]
@@ -583,6 +606,7 @@ export function WorkoutLoggerClient({
   function handleQuickSwapSelect(replacement: ExerciseDto) {
     if (!swapTarget) return;
     const { slotId } = swapTarget;
+    const localizedReplacement = localizeExercise(replacement, locale);
 
     // Replace ONLY the exercise metadata in-place while preserving ALL logged sets & other slots
     updateDraft((current) => {
@@ -591,23 +615,23 @@ export function WorkoutLoggerClient({
         ...current,
         quickSwapsCount: current.quickSwapsCount + 1,
         exercises: current.exercises.map((slot) =>
-          slot.slotId === slotId ? { ...slot, exercise: replacement } : slot
+          slot.slotId === slotId
+            ? { ...slot, exercise: localizedReplacement }
+            : slot
         ),
       };
     });
 
     setSwapTarget(null);
-    setStatusMessage(
-      `Zamieniono ćwiczenie na „${replacement.namePl}” — zapisane serie zostały zachowane.`
-    );
-    void fetchPreviousForExercises([replacement.id]);
+    setStatusMessage(t.draft.swappedNotice(localizedReplacement.namePl));
+    void fetchPreviousForExercises([localizedReplacement.id]);
   }
 
   function handleDiscardDraft() {
     clearDraft();
     timer.reset();
     setErrorMessage(null);
-    setStatusMessage("Wersja robocza treningu została odrzucona.");
+    setStatusMessage(t.draft.discardedNotice);
   }
 
   async function handleFinishWorkout() {
@@ -619,13 +643,14 @@ export function WorkoutLoggerClient({
     setStatusMessage(null);
 
     if (draft.titlePl.trim().length < 2) {
-      setErrorMessage("Podaj nazwę treningu (co najmniej 2 znaki).");
+      setErrorMessage(t.errors.titleTooShort);
       return;
     }
 
     const preparedSets: WorkoutSetInput[] = [];
 
     for (const slot of draft.exercises) {
+      const slotExercise = localizeExercise(slot.exercise, locale);
       let order = 0;
       for (const setRow of slot.sets) {
         if (!setRow.completed) {
@@ -643,15 +668,13 @@ export function WorkoutLoggerClient({
           Number.isNaN(durationSec) ||
           Number.isNaN(distanceMeters)
         ) {
-          setErrorMessage(
-            `Sprawdź wartości liczbowe w ćwiczeniu „${slot.exercise.namePl}” (seria ${order}).`
-          );
+          setErrorMessage(t.errors.invalidNumbers(slotExercise.namePl, order));
           return;
         }
 
-        const setType = slot.exercise.setType;
+        const setType = slotExercise.setType;
         const candidate: WorkoutSetInput = {
-          exerciseId: slot.exercise.id,
+          exerciseId: slotExercise.id,
           setOrder: order,
           setType,
           reps:
@@ -665,19 +688,23 @@ export function WorkoutLoggerClient({
 
         const schemaResult = WorkoutSetInputSchema.safeParse(candidate);
         if (!schemaResult.success) {
+          const issueMsg = schemaResult.error.issues[0]?.message;
           setErrorMessage(
-            schemaResult.error.issues[0]?.message ??
-              `Nieprawidłowe dane serii w ćwiczeniu „${slot.exercise.namePl}”.`
+            issueMsg
+              ? localizeErrorMessage(issueMsg, locale)
+              : t.errors.invalidSetData(slotExercise.namePl)
           );
           return;
         }
 
         const modalityErr = validateWorkoutSetForType(
-          slot.exercise.setType,
+          slotExercise.setType,
           candidate
         );
         if (modalityErr) {
-          setErrorMessage(`${slot.exercise.namePl}: ${modalityErr}`);
+          setErrorMessage(
+            `${slotExercise.namePl}: ${localizeErrorMessage(modalityErr, locale)}`
+          );
           return;
         }
 
@@ -686,9 +713,7 @@ export function WorkoutLoggerClient({
     }
 
     if (preparedSets.length === 0) {
-      setErrorMessage(
-        "Oznacz co najmniej jedną serię jako ukończoną przed zapisem."
-      );
+      setErrorMessage(t.errors.noCompletedSets);
       return;
     }
 
@@ -718,7 +743,8 @@ export function WorkoutLoggerClient({
         setErrorMessage(
           extractApiError(
             body as ApiFailureShape,
-            "Nie udało się zapisać sesji treningowej."
+            t.errors.saveSessionFailed,
+            locale
           )
         );
         return;
@@ -728,13 +754,11 @@ export function WorkoutLoggerClient({
       timer.reset();
       setSessions((prev) => [body.data.session, ...prev]);
       setStatusMessage(
-        `Trening zapisany! Sesje w tym tygodniu: ${body.data.gamification.currentWeekSessions}.`
+        t.draft.savedNotice(body.data.gamification.currentWeekSessions)
       );
       router.refresh();
     } catch {
-      setErrorMessage(
-        "Brak połączenia z serwerem. Twój szkic jest bezpieczny lokalnie."
-      );
+      setErrorMessage(t.errors.offlineDraftSafe);
     } finally {
       setIsSavingSession(false);
     }
@@ -783,7 +807,7 @@ export function WorkoutLoggerClient({
 
     const estMin = parseOptionalInt(tplEstimatedMinutes);
     if (!estMin || Number.isNaN(estMin)) {
-      setErrorMessage("Podaj szacowany czas treningu w minutach.");
+      setErrorMessage(t.errors.estimatedMinutesRequired);
       return;
     }
 
@@ -819,7 +843,8 @@ export function WorkoutLoggerClient({
         setErrorMessage(
           extractApiError(
             body as ApiFailureShape,
-            "Nie udało się zapisać planu treningowego."
+            t.errors.saveTemplateFailed,
+            locale
           )
         );
         return;
@@ -827,19 +852,19 @@ export function WorkoutLoggerClient({
 
       if (editingTemplateId) {
         setTemplates((prev) =>
-          prev.map((t) =>
-            t.id === editingTemplateId ? body.data.template : t
+          prev.map((tItem) =>
+            tItem.id === editingTemplateId ? body.data.template : tItem
           )
         );
-        setStatusMessage("Zaktualizowano plan treningowy.");
+        setStatusMessage(t.templates.updatedNotice);
       } else {
         setTemplates((prev) => [body.data.template, ...prev]);
-        setStatusMessage("Utworzono nowy plan treningowy.");
+        setStatusMessage(t.templates.createdNotice);
       }
       setShowTemplateEditor(false);
       router.refresh();
     } catch {
-      setErrorMessage("Brak połączenia z serwerem. Spróbuj ponownie.");
+      setErrorMessage(t.errors.offlineRetry);
     } finally {
       setIsSavingTemplate(false);
     }
@@ -858,16 +883,17 @@ export function WorkoutLoggerClient({
         setErrorMessage(
           extractApiError(
             body as ApiFailureShape,
-            "Nie udało się usunąć planu."
+            t.errors.deleteTemplateFailed,
+            locale
           )
         );
         return;
       }
-      setTemplates((prev) => prev.filter((t) => t.id !== templateId));
-      setStatusMessage("Usunięto plan treningowy.");
+      setTemplates((prev) => prev.filter((tItem) => tItem.id !== templateId));
+      setStatusMessage(t.templates.deletedNotice);
       router.refresh();
     } catch {
-      setErrorMessage("Brak połączenia z serwerem.");
+      setErrorMessage(t.errors.offline);
     } finally {
       setDeletingTemplateId(null);
     }
@@ -886,27 +912,40 @@ export function WorkoutLoggerClient({
         setErrorMessage(
           extractApiError(
             body as ApiFailureShape,
-            "Nie udało się usunąć sesji."
+            t.errors.deleteSessionFailed,
+            locale
           )
         );
         return;
       }
       setSessions((prev) => prev.filter((s) => s.id !== sessionId));
-      setStatusMessage("Usunięto sesję z historii.");
+      setStatusMessage(t.history.deletedNotice);
       router.refresh();
     } catch {
-      setErrorMessage("Brak połączenia z serwerem.");
+      setErrorMessage(t.errors.offline);
     } finally {
       setDeletingSessionId(null);
     }
   }
 
+  const activeLightboxExercise = lightbox
+    ? localizeExercise(lightbox.exercise, locale)
+    : null;
+  const activeLightboxAlt =
+    lightbox && activeLightboxExercise
+      ? localizeExerciseMediaAlt(
+          activeLightboxExercise.slug,
+          lightbox.media.altPl,
+          locale
+        )
+      : "";
+
   return (
     <div className="flex flex-col gap-6 pb-8">
       <EditorialHeader
-        eyebrow="Studio Treningu"
-        title="Trening"
-        lead="Spokojne logowanie serii, podgląd poprzednich wyników i szybka zamiana sprzętu bez utraty danych."
+        eyebrow={t.header.eyebrow}
+        title={t.header.title}
+        lead={t.header.lead}
       />
 
       {errorMessage ? (
@@ -934,15 +973,15 @@ export function WorkoutLoggerClient({
                 <EditorialBadge tone="warm">
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
-                    Wersja robocza zapisywana lokalnie • start{" "}
+                    {t.draft.savedLocallyPrefix}{" "}
                     <span className="tabular-nums">
-                      {formatStartedTimePl(draft.startedAt)}
+                      {formatStartedTime(draft.startedAt, locale)}
                     </span>
                   </span>
                 </EditorialBadge>
 
                 <ActionButton variant="danger" onClick={handleDiscardDraft}>
-                  Porzuć trening
+                  {t.draft.discard}
                 </ActionButton>
               </div>
 
@@ -950,12 +989,12 @@ export function WorkoutLoggerClient({
                 htmlFor="active-workout-title"
                 className="mb-1.5 block font-mono text-xs font-medium uppercase tracking-[0.08em] text-muted"
               >
-                Nazwa treningu
+                {t.draft.titleLabel}
               </label>
               <EditorialInput
                 id="active-workout-title"
                 type="text"
-                aria-label="Nazwa treningu"
+                aria-label={t.draft.titleLabel}
                 value={draft.titlePl}
                 onChange={(e) =>
                   updateDraft((cur) =>
@@ -969,16 +1008,28 @@ export function WorkoutLoggerClient({
             {/* Exercise Ledgers */}
             <div className="flex flex-col gap-5">
               {draft.exercises.map((slot, slotIdx) => {
-                const prevPerf = previousMap[slot.exercise.id];
-                const setType = slot.exercise.setType;
+                const slotExercise = localizeExercise(slot.exercise, locale);
+                const prevPerf = previousMap[slotExercise.id];
+                const setType = slotExercise.setType;
                 const prevSummary = prevPerf
-                  ? formatPreviousSetSummary(prevPerf, setType)
+                  ? formatPreviousSetSummary(
+                      prevPerf,
+                      setType,
+                      t.exercise.repsUnit
+                    )
                   : "";
                 const media = resolveExerciseMedia({
-                  slug: slot.exercise.slug,
-                  namePl: slot.exercise.namePl,
-                  svgPoseKey: slot.exercise.svgPoseKey,
+                  slug: slotExercise.slug,
+                  namePl: slotExercise.namePl,
+                  svgPoseKey: slotExercise.svgPoseKey,
                 });
+                const mediaAlt = media
+                  ? localizeExerciseMediaAlt(
+                      slotExercise.slug,
+                      media.altPl,
+                      locale
+                    )
+                  : "";
 
                 const gridColsClass =
                   setType === "STRENGTH" || setType === "CARDIO"
@@ -996,13 +1047,15 @@ export function WorkoutLoggerClient({
                         {media ? (
                           <button
                             type="button"
-                            onClick={() => openLightbox(media, slot.exercise)}
-                            aria-label={`Podgląd techniki wideo: ${slot.exercise.namePl}`}
+                            onClick={() => openLightbox(media, slotExercise)}
+                            aria-label={t.exercise.videoPreviewAria(
+                              slotExercise.namePl
+                            )}
                             className={`group relative min-h-11 h-16 w-24 shrink-0 cursor-zoom-in overflow-hidden rounded-[2px] border border-brass bg-basalt p-0 sm:w-28 ${FOCUS_RING_CLASS}`}
                           >
                             <img
                               src={media.posterSrc}
-                              alt={media.altPl}
+                              alt={mediaAlt}
                               className="block h-full w-full object-cover object-[center_22%] transition-transform duration-300 group-hover:scale-105"
                             />
                             <span
@@ -1014,32 +1067,35 @@ export function WorkoutLoggerClient({
                           </button>
                         ) : (
                           <ExerciseIllustration
-                            svgPoseKey={slot.exercise.svgPoseKey}
-                            titlePl={slot.exercise.namePl}
+                            svgPoseKey={slotExercise.svgPoseKey}
+                            titlePl={slotExercise.namePl}
                             className="h-16 w-20 shrink-0 rounded-[2px] border border-hairline bg-subtle p-1"
                           />
                         )}
 
                         <div className="min-w-0 flex-1">
                           <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-terracotta">
-                            Ćwiczenie {String(slotIdx + 1).padStart(2, "0")}
+                            {t.exercise.eyebrow(slotIdx)}
                           </p>
                           <h2 className="mt-0.5 font-display text-lg font-bold leading-snug tracking-[-0.015em] text-ink">
-                            {slot.exercise.namePl}
+                            {slotExercise.namePl}
                           </h2>
 
                           <div className="mt-1.5 flex flex-wrap gap-1.5">
                             <EditorialBadge tone="accent">
-                              {EQUIPMENT_LABELS_PL[slot.exercise.equipment]}
+                              {getEquipmentLabel(
+                                slotExercise.equipment,
+                                locale
+                              )}
                             </EditorialBadge>
                             <EditorialBadge tone="neutral">
-                              {SET_TYPE_LABELS_PL[setType]}
+                              {getSetTypeLabel(setType, locale)}
                             </EditorialBadge>
                           </div>
 
                           {prevSummary ? (
                             <p className="mt-1.5 font-mono text-xs tabular-nums text-muted">
-                              Poprzednio:{" "}
+                              {t.exercise.previousPrefix}{" "}
                               <span className="font-semibold text-ink">
                                 {prevSummary}
                               </span>
@@ -1054,23 +1110,25 @@ export function WorkoutLoggerClient({
                           onClick={() =>
                             setSwapTarget({
                               slotId: slot.slotId,
-                              exerciseId: slot.exercise.id,
+                              exerciseId: slotExercise.id,
                             })
                           }
-                          aria-label={`Maszyna zajęta? Zamień ćwiczenie ${slot.exercise.namePl}`}
+                          aria-label={t.exercise.swapAria(slotExercise.namePl)}
                           className="px-3 text-xs sm:text-sm"
                         >
                           <ArrowLeftRight
                             className="h-4 w-4 text-terracotta"
                             aria-hidden="true"
                           />
-                          <span>Maszyna zajęta? Zamień</span>
+                          <span>{t.exercise.swapButton}</span>
                         </ActionButton>
 
                         <button
                           type="button"
                           onClick={() => handleRemoveExerciseSlot(slot.slotId)}
-                          aria-label={`Usuń ćwiczenie ${slot.exercise.namePl}`}
+                          aria-label={t.exercise.removeAria(
+                            slotExercise.namePl
+                          )}
                           className={`inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas text-muted transition-colors hover:border-danger hover:text-danger ${FOCUS_RING_CLASS}`}
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -1078,9 +1136,9 @@ export function WorkoutLoggerClient({
                       </div>
                     </div>
 
-                    {slot.exercise.cuesPl[0] ? (
+                    {slotExercise.cuesPl[0] ? (
                       <p className="mt-3 rounded-[2px] border-l-2 border-l-brass bg-subtle/70 px-3 py-2 text-xs leading-relaxed text-muted">
-                        Wskazówka: {slot.exercise.cuesPl[0]}
+                        {t.exercise.cuePrefix} {slotExercise.cuesPl[0]}
                       </p>
                     ) : null}
 
@@ -1089,23 +1147,29 @@ export function WorkoutLoggerClient({
                       <div
                         className={`grid items-center gap-2 border-b border-border-subtle pb-2 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted ${gridColsClass}`}
                       >
-                        <span>Seria</span>
+                        <span>{t.setGrid.set}</span>
                         {setType === "STRENGTH" ? (
                           <>
-                            <span>Ciężar</span>
-                            <span>Powt.</span>
+                            <span>{t.setGrid.weight}</span>
+                            <span>{t.setGrid.reps}</span>
                           </>
                         ) : null}
-                        {setType === "BODYWEIGHT" ? <span>Powt.</span> : null}
-                        {setType === "TIMED" ? <span>Czas (s)</span> : null}
+                        {setType === "BODYWEIGHT" ? (
+                          <span>{t.setGrid.reps}</span>
+                        ) : null}
+                        {setType === "TIMED" ? (
+                          <span>{t.setGrid.timeSec}</span>
+                        ) : null}
                         {setType === "CARDIO" ? (
                           <>
-                            <span>Czas (s)</span>
-                            <span>Dystans</span>
+                            <span>{t.setGrid.timeSec}</span>
+                            <span>{t.setGrid.distance}</span>
                           </>
                         ) : null}
-                        <span className="hidden sm:block">Poprzednio</span>
-                        <span className="text-right">Status</span>
+                        <span className="hidden sm:block">
+                          {t.setGrid.previous}
+                        </span>
+                        <span className="text-right">{t.setGrid.status}</span>
                       </div>
 
                       {slot.sets.map((setRow, idx) => {
@@ -1113,7 +1177,8 @@ export function WorkoutLoggerClient({
                         const prevRow = prevPerf?.sets[idx];
                         const prevCellText = formatPreviousRowCell(
                           prevRow,
-                          setType
+                          setType,
+                          t.exercise.repsUnit
                         );
 
                         return (
@@ -1136,8 +1201,11 @@ export function WorkoutLoggerClient({
                                     id={`${setRow.id}-weight`}
                                     type="text"
                                     inputMode="decimal"
-                                    aria-label={`Ciężar w kg, seria ${setNum}, ${slot.exercise.namePl}`}
-                                    placeholder="kg"
+                                    aria-label={t.setGrid.weightAria(
+                                      setNum,
+                                      slotExercise.namePl
+                                    )}
+                                    placeholder={t.setGrid.weightPlaceholder}
                                     value={setRow.weightKg}
                                     onChange={(e) =>
                                       handleSetFieldChange(
@@ -1162,8 +1230,11 @@ export function WorkoutLoggerClient({
                                     id={`${setRow.id}-reps`}
                                     type="text"
                                     inputMode="numeric"
-                                    aria-label={`Powtórzenia, seria ${setNum}, ${slot.exercise.namePl}`}
-                                    placeholder="powt."
+                                    aria-label={t.setGrid.repsAria(
+                                      setNum,
+                                      slotExercise.namePl
+                                    )}
+                                    placeholder={t.setGrid.repsPlaceholder}
                                     value={setRow.reps}
                                     onChange={(e) =>
                                       handleSetFieldChange(
@@ -1185,8 +1256,11 @@ export function WorkoutLoggerClient({
                                   id={`${setRow.id}-bw-reps`}
                                   type="text"
                                   inputMode="numeric"
-                                  aria-label={`Powtórzenia, seria ${setNum}, ${slot.exercise.namePl}`}
-                                  placeholder="np. 12"
+                                  aria-label={t.setGrid.repsAria(
+                                    setNum,
+                                    slotExercise.namePl
+                                  )}
+                                  placeholder={t.setGrid.bwRepsPlaceholder}
                                   value={setRow.reps}
                                   onChange={(e) =>
                                     handleSetFieldChange(
@@ -1207,8 +1281,11 @@ export function WorkoutLoggerClient({
                                   id={`${setRow.id}-timed`}
                                   type="text"
                                   inputMode="numeric"
-                                  aria-label={`Czas w sekundach, seria ${setNum}, ${slot.exercise.namePl}`}
-                                  placeholder="np. 45"
+                                  aria-label={t.setGrid.durationAria(
+                                    setNum,
+                                    slotExercise.namePl
+                                  )}
+                                  placeholder={t.setGrid.timedPlaceholder}
                                   value={setRow.durationSec}
                                   onChange={(e) =>
                                     handleSetFieldChange(
@@ -1236,7 +1313,10 @@ export function WorkoutLoggerClient({
                                     id={`${setRow.id}-cardio-sec`}
                                     type="text"
                                     inputMode="numeric"
-                                    aria-label={`Czas w sekundach, seria ${setNum}, ${slot.exercise.namePl}`}
+                                    aria-label={t.setGrid.durationAria(
+                                      setNum,
+                                      slotExercise.namePl
+                                    )}
                                     placeholder="600"
                                     value={setRow.durationSec}
                                     onChange={(e) =>
@@ -1262,7 +1342,10 @@ export function WorkoutLoggerClient({
                                     id={`${setRow.id}-cardio-dist`}
                                     type="text"
                                     inputMode="decimal"
-                                    aria-label={`Dystans w metrach, seria ${setNum}, ${slot.exercise.namePl}`}
+                                    aria-label={t.setGrid.distanceAria(
+                                      setNum,
+                                      slotExercise.namePl
+                                    )}
                                     placeholder="1500"
                                     value={setRow.distanceMeters}
                                     onChange={(e) =>
@@ -1293,7 +1376,10 @@ export function WorkoutLoggerClient({
                               <button
                                 type="button"
                                 aria-pressed={setRow.completed}
-                                aria-label={`Oznacz serię ${setNum} jako ukończoną, ${slot.exercise.namePl}`}
+                                aria-label={t.setGrid.completeAria(
+                                  setNum,
+                                  slotExercise.namePl
+                                )}
                                 onClick={() =>
                                   handleToggleSetCompleted(
                                     slot.slotId,
@@ -1312,14 +1398,19 @@ export function WorkoutLoggerClient({
                                   aria-hidden="true"
                                 />
                                 <span>
-                                  {setRow.completed ? "Gotowe" : "Zapisz"}
+                                  {setRow.completed
+                                    ? t.setGrid.completed
+                                    : t.setGrid.save}
                                 </span>
                               </button>
 
                               {slot.sets.length > 1 ? (
                                 <button
                                   type="button"
-                                  aria-label={`Usuń serię ${setNum}, ${slot.exercise.namePl}`}
+                                  aria-label={t.setGrid.removeSetAria(
+                                    setNum,
+                                    slotExercise.namePl
+                                  )}
                                   onClick={() =>
                                     handleRemoveSetRow(slot.slotId, setRow.id)
                                   }
@@ -1341,7 +1432,7 @@ export function WorkoutLoggerClient({
                         className="w-full"
                       >
                         <Plus className="h-4 w-4" aria-hidden="true" />
-                        Dodaj serię
+                        {t.exercise.addSet}
                       </ActionButton>
                     </div>
                   </article>
@@ -1358,18 +1449,18 @@ export function WorkoutLoggerClient({
                   className="w-full border-dashed"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
-                  Dodaj ćwiczenie do treningu
+                  {t.exercise.addExercise}
                 </ActionButton>
               ) : (
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-display text-sm font-bold text-ink">
-                      Wybierz ćwiczenie z bazy
+                      {t.exercise.pickerTitle}
                     </p>
                     <button
                       type="button"
                       onClick={() => setShowExercisePicker(false)}
-                      aria-label="Zamknij wybór ćwiczenia"
+                      aria-label={t.exercise.pickerCloseAria}
                       className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border border-border-subtle bg-canvas text-ink hover:border-primary ${FOCUS_RING_CLASS}`}
                     >
                       <X className="h-4 w-4" aria-hidden="true" />
@@ -1383,8 +1474,8 @@ export function WorkoutLoggerClient({
                     />
                     <EditorialInput
                       type="search"
-                      aria-label="Szukaj ćwiczenia do dodania"
-                      placeholder="Wpisz nazwę ćwiczenia..."
+                      aria-label={t.exercise.pickerSearchAria}
+                      placeholder={t.exercise.pickerSearchPlaceholder}
                       value={exerciseSearch}
                       onChange={(e) => setExerciseSearch(e.target.value)}
                       className="pl-10"
@@ -1404,11 +1495,13 @@ export function WorkoutLoggerClient({
                               {ex.namePl}
                             </p>
                             <p className="text-xs text-muted">
-                              {PRIMARY_MUSCLE_LABELS_PL[ex.primaryMuscle]} •{" "}
-                              {EQUIPMENT_LABELS_PL[ex.equipment]}
+                              {getPrimaryMuscleLabel(ex.primaryMuscle, locale)}{" "}
+                              • {getEquipmentLabel(ex.equipment, locale)}
                             </p>
                           </div>
-                          <EditorialBadge tone="accent">Dodaj</EditorialBadge>
+                          <EditorialBadge tone="accent">
+                            {t.exercise.pickerAddBadge}
+                          </EditorialBadge>
                         </button>
                       </li>
                     ))}
@@ -1423,7 +1516,7 @@ export function WorkoutLoggerClient({
                 htmlFor="active-workout-notes"
                 className="mb-1.5 block font-mono text-xs font-medium uppercase tracking-[0.08em] text-muted"
               >
-                Notatka z treningu (opcjonalnie)
+                {t.draft.notesLabel}
               </label>
               <EditorialTextarea
                 id="active-workout-notes"
@@ -1434,7 +1527,7 @@ export function WorkoutLoggerClient({
                     cur ? { ...cur, notesPl: e.target.value } : cur
                   )
                 }
-                placeholder="Jak się dziś trenowało?"
+                placeholder={t.draft.notesPlaceholder}
               />
 
               <ActionButton
@@ -1444,7 +1537,7 @@ export function WorkoutLoggerClient({
                 className="mt-4 w-full py-3 text-base"
               >
                 <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-                {isSavingSession ? "Zapisywanie..." : "Zakończ trening"}
+                {isSavingSession ? t.draft.saving : t.draft.finish}
               </ActionButton>
             </EditorialSurface>
           </div>
@@ -1459,14 +1552,13 @@ export function WorkoutLoggerClient({
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="max-w-xl">
                 <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-terracotta">
-                  Nowa sesja
+                  {t.startSection.eyebrow}
                 </p>
                 <h2 className="mt-1 font-display text-xl font-bold tracking-[-0.02em] text-ink">
-                  Rozpocznij sesję
+                  {t.startSection.title}
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted">
-                  Wybierz gotowy plan lub zacznij pusty trening i dodawaj
-                  ćwiczenia na bieżąco.
+                  {t.startSection.description}
                 </p>
               </div>
               <ActionButton
@@ -1474,7 +1566,7 @@ export function WorkoutLoggerClient({
                 onClick={handleStartEmptyWorkout}
               >
                 <Dumbbell className="h-4 w-4" aria-hidden="true" />
-                Rozpocznij pusty trening
+                {t.startSection.startEmpty}
               </ActionButton>
             </div>
           </EditorialSurface>
@@ -1489,11 +1581,11 @@ export function WorkoutLoggerClient({
                 id="templates-heading"
                 className="font-display text-xl font-bold tracking-[-0.02em] text-ink"
               >
-                Twoje plany treningowe
+                {t.templates.heading}
               </h2>
               <ActionButton variant="secondary" onClick={openNewTemplateEditor}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                Nowy plan
+                {t.templates.newButton}
               </ActionButton>
             </div>
 
@@ -1506,13 +1598,13 @@ export function WorkoutLoggerClient({
                   <div className="flex items-center justify-between border-b border-hairline pb-3">
                     <h3 className="font-display text-base font-bold text-ink">
                       {editingTemplateId
-                        ? "Edytuj plan treningowy"
-                        : "Nowy plan treningowy"}
+                        ? t.templates.editTitle
+                        : t.templates.newTitle}
                     </h3>
                     <button
                       type="button"
                       onClick={() => setShowTemplateEditor(false)}
-                      aria-label="Zamknij formularz planu"
+                      aria-label={t.templates.closeFormAria}
                       className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border border-border-subtle bg-canvas text-ink hover:border-primary ${FOCUS_RING_CLASS}`}
                     >
                       <X className="h-4 w-4" aria-hidden="true" />
@@ -1524,7 +1616,7 @@ export function WorkoutLoggerClient({
                       htmlFor="tpl-name"
                       className="mb-1.5 block font-mono text-xs font-medium uppercase tracking-[0.08em] text-muted"
                     >
-                      Nazwa planu
+                      {t.templates.nameLabel}
                     </label>
                     <EditorialInput
                       id="tpl-name"
@@ -1532,7 +1624,7 @@ export function WorkoutLoggerClient({
                       required
                       value={tplNamePl}
                       onChange={(e) => setTplNamePl(e.target.value)}
-                      placeholder="np. Spokojna góra ciała"
+                      placeholder={t.templates.namePlaceholder}
                     />
                   </div>
 
@@ -1542,14 +1634,14 @@ export function WorkoutLoggerClient({
                         htmlFor="tpl-desc"
                         className="mb-1.5 block font-mono text-xs font-medium uppercase tracking-[0.08em] text-muted"
                       >
-                        Krótki opis
+                        {t.templates.descriptionLabel}
                       </label>
                       <EditorialInput
                         id="tpl-desc"
                         type="text"
                         value={tplDescriptionPl}
                         onChange={(e) => setTplDescriptionPl(e.target.value)}
-                        placeholder="Opcjonalna notatka"
+                        placeholder={t.templates.descriptionPlaceholder}
                       />
                     </div>
                     <div>
@@ -1557,7 +1649,7 @@ export function WorkoutLoggerClient({
                         htmlFor="tpl-minutes"
                         className="mb-1.5 block font-mono text-xs font-medium uppercase tracking-[0.08em] text-muted"
                       >
-                        Szacowany czas (min)
+                        {t.templates.estimatedMinutesLabel}
                       </label>
                       <EditorialInput
                         id="tpl-minutes"
@@ -1572,7 +1664,7 @@ export function WorkoutLoggerClient({
 
                   <div className="flex flex-col gap-2.5">
                     <p className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-muted">
-                      Ćwiczenia w planie
+                      {t.templates.exercisesLabel}
                     </p>
                     {tplItems.map((item, idx) => (
                       <div
@@ -1580,7 +1672,7 @@ export function WorkoutLoggerClient({
                         className="flex flex-wrap items-center gap-2 rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas p-2.5"
                       >
                         <EditorialSelect
-                          aria-label={`Ćwiczenie ${idx + 1} w planie`}
+                          aria-label={t.templates.exerciseSelectAria(idx)}
                           value={item.exerciseId}
                           onChange={(e) =>
                             setTplItems((prev) =>
@@ -1593,7 +1685,7 @@ export function WorkoutLoggerClient({
                           }
                           className="min-w-[180px] flex-1 bg-surface"
                         >
-                          {initialExercises.map((ex) => (
+                          {localizedExercises.map((ex) => (
                             <option key={ex.id} value={ex.id}>
                               {ex.namePl}
                             </option>
@@ -1601,7 +1693,7 @@ export function WorkoutLoggerClient({
                         </EditorialSelect>
 
                         <EditorialSelect
-                          aria-label={`Liczba serii dla ćwiczenia ${idx + 1}`}
+                          aria-label={t.templates.targetSetsAria(idx)}
                           value={item.targetSets}
                           onChange={(e) =>
                             setTplItems((prev) =>
@@ -1619,7 +1711,7 @@ export function WorkoutLoggerClient({
                         >
                           {[1, 2, 3, 4, 5].map((n) => (
                             <option key={n} value={n}>
-                              {n} ser.
+                              {t.templates.setsOption(n)}
                             </option>
                           ))}
                         </EditorialSelect>
@@ -1627,7 +1719,7 @@ export function WorkoutLoggerClient({
                         {tplItems.length > 1 ? (
                           <button
                             type="button"
-                            aria-label={`Usuń pozycję ${idx + 1}`}
+                            aria-label={t.templates.removeItemAria(idx)}
                             onClick={() =>
                               setTplItems((prev) =>
                                 prev.filter((row) => row.key !== item.key)
@@ -1648,7 +1740,7 @@ export function WorkoutLoggerClient({
                           ...prev,
                           {
                             key: makeClientId("tpl-item"),
-                            exerciseId: initialExercises[0]?.id ?? "",
+                            exerciseId: localizedExercises[0]?.id ?? "",
                             targetSets: 3,
                             defaultRestSec: 90,
                           },
@@ -1656,7 +1748,7 @@ export function WorkoutLoggerClient({
                       }
                     >
                       <Plus className="h-4 w-4" aria-hidden="true" />
-                      Dodaj pozycję
+                      {t.templates.addItem}
                     </ActionButton>
                   </div>
 
@@ -1665,7 +1757,7 @@ export function WorkoutLoggerClient({
                     variant="primary"
                     disabled={isSavingTemplate}
                   >
-                    {isSavingTemplate ? "Zapisywanie planu..." : "Zapisz plan"}
+                    {isSavingTemplate ? t.templates.saving : t.templates.save}
                   </ActionButton>
                 </form>
               </EditorialSurface>
@@ -1673,10 +1765,7 @@ export function WorkoutLoggerClient({
 
             {sortedTemplates.length === 0 ? (
               <EditorialSurface variant="muted" padding="md">
-                <p className="text-sm text-muted">
-                  Nie masz jeszcze zapisanych planów. Utwórz własny lub
-                  rozpocznij pusty trening.
-                </p>
+                <p className="text-sm text-muted">{t.templates.empty}</p>
               </EditorialSurface>
             ) : (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -1716,7 +1805,7 @@ export function WorkoutLoggerClient({
                             <button
                               type="button"
                               onClick={() => openEditTemplateEditor(tpl)}
-                              aria-label={`Edytuj plan ${tpl.namePl}`}
+                              aria-label={t.templates.editAria(tpl.namePl)}
                               className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas text-ink transition-colors hover:border-primary ${FOCUS_RING_CLASS}`}
                             >
                               <Pencil className="h-4 w-4" aria-hidden="true" />
@@ -1725,7 +1814,7 @@ export function WorkoutLoggerClient({
                               type="button"
                               disabled={deletingTemplateId === tpl.id}
                               onClick={() => handleDeleteTemplate(tpl.id)}
-                              aria-label={`Usuń plan ${tpl.namePl}`}
+                              aria-label={t.templates.deleteAria(tpl.namePl)}
                               className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas text-muted transition-colors hover:border-danger hover:text-danger disabled:opacity-50 ${FOCUS_RING_CLASS}`}
                             >
                               <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -1734,28 +1823,34 @@ export function WorkoutLoggerClient({
                         </div>
 
                         <ul className="mt-3 flex flex-wrap gap-1.5">
-                          {tpl.items.map((item) => (
-                            <li
-                              key={item.id}
-                              className="rounded-[2px] border border-hairline bg-canvas px-2.5 py-1 font-mono text-xs text-ink"
-                            >
-                              {item.exercise.namePl}{" "}
-                              <span className="tabular-nums text-muted">
-                                ({item.targetSets}×)
-                              </span>
-                            </li>
-                          ))}
+                          {tpl.items.map((item) => {
+                            const localizedItemExercise = localizeExercise(
+                              item.exercise,
+                              locale
+                            );
+                            return (
+                              <li
+                                key={item.id}
+                                className="rounded-[2px] border border-hairline bg-canvas px-2.5 py-1 font-mono text-xs text-ink"
+                              >
+                                {localizedItemExercise.namePl}{" "}
+                                <span className="tabular-nums text-muted">
+                                  ({item.targetSets}×)
+                                </span>
+                              </li>
+                            );
+                          })}
                         </ul>
                       </div>
 
                       <ActionButton
                         variant="primary"
                         onClick={() => handleStartTemplate(tpl)}
-                        aria-label={`Rozpocznij trening: ${tpl.namePl}`}
+                        aria-label={t.templates.startAria(tpl.namePl)}
                         className="w-full"
                       >
                         <Play className="h-4 w-4" aria-hidden="true" />
-                        Rozpocznij trening
+                        {t.templates.startButton}
                       </ActionButton>
                     </article>
                   );
@@ -1770,27 +1865,34 @@ export function WorkoutLoggerClient({
             className="flex flex-col gap-4"
           >
             <SectionHeading
-              eyebrow="Archiwum"
-              title="Ostatnie ukończone sesje"
+              eyebrow={t.history.eyebrow}
+              title={t.history.title}
               className="mb-0"
             />
             {/* Hidden anchor ID for aria-labelledby compatibility */}
             <span id="recent-sessions-heading" className="sr-only">
-              Ostatnie ukończone sesje
+              {t.history.title}
             </span>
 
             {sessions.length === 0 ? (
               <EditorialSurface variant="muted" padding="md">
-                <p className="text-sm text-muted">
-                  Brak zapisanych sesji. Twój pierwszy ukończony trening pojawi
-                  się tutaj.
-                </p>
+                <p className="text-sm text-muted">{t.history.empty}</p>
               </EditorialSurface>
             ) : (
               <div className="flex flex-col gap-3">
                 {sessions.map((sess) => {
+                  const uniqueExerciseMap = new Map<string, string>();
+                  for (const s of sess.sets) {
+                    if (!uniqueExerciseMap.has(s.exerciseId)) {
+                      const localized = exerciseById.get(s.exerciseId);
+                      uniqueExerciseMap.set(
+                        s.exerciseId,
+                        localized?.namePl ?? s.exerciseNamePl
+                      );
+                    }
+                  }
                   const uniqueExercises = Array.from(
-                    new Set(sess.sets.map((s) => s.exerciseNamePl))
+                    uniqueExerciseMap.values()
                   );
                   return (
                     <article
@@ -1811,14 +1913,14 @@ export function WorkoutLoggerClient({
                               }
                             >
                               {sess.sessionType === "RESCUE"
-                                ? "Sesja ratunkowa"
-                                : "Trening"}
+                                ? t.history.rescueBadge
+                                : t.history.standardBadge}
                             </EditorialBadge>
                           </div>
                           <p className="mt-1 font-mono text-xs tabular-nums text-muted">
                             {sess.localDate} •{" "}
-                            {formatDurationMinutesPl(sess.durationSec)} •{" "}
-                            {sess.sets.length} serii
+                            {formatDurationMinutes(sess.durationSec)} •{" "}
+                            {t.history.setsCount(sess.sets.length)}
                           </p>
                         </div>
 
@@ -1826,7 +1928,7 @@ export function WorkoutLoggerClient({
                           type="button"
                           disabled={deletingSessionId === sess.id}
                           onClick={() => handleDeleteSession(sess.id)}
-                          aria-label={`Usuń sesję ${sess.titlePl}`}
+                          aria-label={t.history.deleteAria(sess.titlePl)}
                           className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas text-muted transition-colors hover:border-danger hover:text-danger disabled:opacity-50 ${FOCUS_RING_CLASS}`}
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -1835,15 +1937,7 @@ export function WorkoutLoggerClient({
 
                       {uniqueExercises.length > 0 ? (
                         <p className="mt-2 text-xs text-muted">
-                          {uniqueExercises
-                            .map((name) => {
-                              const firstEx = exerciseById.get(
-                                sess.sets.find((s) => s.exerciseNamePl === name)
-                                  ?.exerciseId ?? ""
-                              );
-                              return firstEx?.namePl ?? name;
-                            })
-                            .join(" • ")}
+                          {uniqueExercises.join(" • ")}
                         </p>
                       ) : null}
                     </article>
@@ -1859,15 +1953,15 @@ export function WorkoutLoggerClient({
       <SheetDialog
         open={lightbox !== null}
         onClose={() => setLightbox(null)}
-        title={lightbox?.exercise.namePl ?? "Podgląd techniki"}
+        title={activeLightboxExercise?.namePl ?? t.lightbox.fallbackTitle}
         subtitle={
-          lightbox
-            ? `${EQUIPMENT_LABELS_PL[lightbox.exercise.equipment]} • ${PRIMARY_MUSCLE_LABELS_PL[lightbox.exercise.primaryMuscle]}`
+          activeLightboxExercise
+            ? `${getEquipmentLabel(activeLightboxExercise.equipment, locale)} • ${getPrimaryMuscleLabel(activeLightboxExercise.primaryMuscle, locale)}`
             : undefined
         }
         className="max-w-2xl"
       >
-        {lightbox ? (
+        {lightbox && activeLightboxExercise ? (
           <div className="flex flex-col gap-4">
             <div className="relative overflow-hidden rounded-[2px] border border-brass/70 bg-basalt">
               <video
@@ -1880,7 +1974,7 @@ export function WorkoutLoggerClient({
                 preload="metadata"
                 onPlay={() => setIsLightboxPlaying(true)}
                 onPause={() => setIsLightboxPlaying(false)}
-                aria-label={lightbox.media.altPl}
+                aria-label={activeLightboxAlt}
                 className="aspect-video w-full object-cover"
               />
               <button
@@ -1888,8 +1982,8 @@ export function WorkoutLoggerClient({
                 onClick={handleToggleLightboxVideo}
                 aria-label={
                   isLightboxPlaying
-                    ? "Wstrzymaj animację techniki"
-                    : "Odtwórz animację techniki"
+                    ? t.lightbox.pauseAria
+                    : t.lightbox.playAria
                 }
                 className={`absolute right-3 bottom-3 inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full border border-monolith-brass/80 bg-basalt/85 text-monolith-fg transition-colors hover:bg-basalt ${FOCUS_RING_CLASS}`}
               >
@@ -1901,15 +1995,15 @@ export function WorkoutLoggerClient({
               </button>
             </div>
 
-            {lightbox.exercise.cuesPl.length > 0 ? (
+            {activeLightboxExercise.cuesPl.length > 0 ? (
               <div className="flex flex-col gap-1.5">
                 <p className="font-mono text-xs font-medium uppercase tracking-[0.1em] text-terracotta">
-                  Kluczowe wskazówki
+                  {t.lightbox.cuesHeading}
                 </p>
                 <ul className="flex flex-col gap-1.5 text-sm leading-relaxed text-muted">
-                  {lightbox.exercise.cuesPl.map((cue, idx) => (
+                  {activeLightboxExercise.cuesPl.map((cue, idx) => (
                     <li
-                      key={`${lightbox.exercise.id}-cue-${idx}`}
+                      key={`${activeLightboxExercise.id}-cue-${idx}`}
                       className="border-l-2 border-l-brass pl-3"
                     >
                       {cue}

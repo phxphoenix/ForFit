@@ -187,4 +187,89 @@ describe("GET /api/today (S10)", () => {
     expect(restoredBody.data.nutritionEnabled).toBe(true);
     expect(restoredBody.data.nutritionSummary?.totals.waterMl).toBe(500);
   });
+
+  it("returns English greetings, day labels, rescue routines, and gamification catalog when user locale is en, and localizes 401 via cookie", async () => {
+    const unauthEn = await todayGet(
+      new Request("http://localhost/api/today", {
+        headers: { cookie: "forfit_locale=en" },
+      })
+    );
+    expect(unauthEn.status).toBe(401);
+    const unauthBody = (await unauthEn.json()) as {
+      ok: false;
+      code: string;
+      message: string;
+    };
+    expect(unauthBody.code).toBe("UNAUTHORIZED");
+    expect(unauthBody.message).toBe("Authentication is required.");
+
+    const reg = await registerPost(
+      new Request("http://localhost/api/auth/register", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          email: "anna@forfit.pl",
+          password: "BezpieczneHaslo123",
+          displayName: "Anna",
+        }),
+      })
+    );
+    expect(reg.status).toBe(201);
+    const cookie = extractCookiePair(reg);
+
+    const localeRes = await settingsPatch(
+      new Request("http://localhost/api/settings", {
+        method: "PATCH",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ locale: "en" }),
+      })
+    );
+    expect(localeRes.status).toBe(200);
+
+    const todayEnRes = await todayGet(
+      new Request("http://localhost/api/today", {
+        headers: { cookie },
+      })
+    );
+    expect(todayEnRes.status).toBe(200);
+    const enBody = (await todayEnRes.json()) as {
+      ok: true;
+      data: TodayDashboardDto;
+    };
+
+    expect(enBody.data.greetingPl).toMatch(
+      /^(Good morning|Hello|Good evening), Anna$/
+    );
+    expect(enBody.data.subtitlePl).not.toMatch(/[ąćęłńóśźż]/i);
+    expect([
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+      "Sunday",
+    ]).toContain(enBody.data.todaySchedule.dayLabelPl);
+    expect(enBody.data.gamification.weekDays.map((d) => d.dayLabelPl)).toEqual([
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+      "Sun",
+    ]);
+    expect(
+      enBody.data.rescueRoutines.some(
+        (r) =>
+          r.slug === "poranne-rozruszanie" &&
+          r.titlePl === "Equipment-Free Morning Wake-Up"
+      )
+    ).toBe(true);
+    expect(
+      enBody.data.gamification.badges.some(
+        (b) => b.slug === "pierwszy-krok" && b.titlePl === "First Calm Step"
+      )
+    ).toBe(true);
+  });
 });

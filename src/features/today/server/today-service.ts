@@ -3,8 +3,10 @@ import type { AppDb } from "@/db";
 import { workoutSessions } from "@/db/schema";
 import { getGamificationOverview } from "@/features/gamification/server/gamification-service";
 import { getDailyNutritionSummary } from "@/features/nutrition/server/nutrition-service";
+import { getDayName, localizeRescueRoutine } from "@/lib/i18n/catalog";
+import { parseLocale, type Locale } from "@/lib/i18n/config";
+import { getTodayMessages } from "@/lib/i18n/messages/today";
 import { listRescueRoutines } from "@/features/rescue/server/rescue-service";
-import { DAY_NAMES_PL } from "@/features/schedule/contracts";
 import { getWeeklySchedule } from "@/features/schedule/server/schedule-service";
 import { getUserSettings } from "@/features/settings/server/settings-service";
 import type {
@@ -17,44 +19,54 @@ import type {
 import { listWorkoutTemplates } from "@/features/workouts/server/workouts-service";
 import { getLocalDateString, getLocalTimeString } from "@/lib/dates";
 
-function buildGreetingPl(displayName: string, localTimeHHmm: string): string {
+function buildGreeting(
+  displayName: string,
+  localTimeHHmm: string,
+  locale: Locale
+): string {
+  const t = getTodayMessages(locale).greetings;
   const hour = Number(localTimeHHmm.slice(0, 2));
   if (Number.isFinite(hour) && hour >= 5 && hour < 12) {
-    return `Dzień dobry, ${displayName}`;
+    return t.morning(displayName);
   }
   if (Number.isFinite(hour) && hour >= 12 && hour < 18) {
-    return `Cześć, ${displayName}`;
+    return t.afternoon(displayName);
   }
-  return `Dobry wieczór, ${displayName}`;
+  return t.evening(displayName);
 }
 
-function buildSubtitlePl(
+function buildSubtitle(
   dayType: "TRAINING" | "RECOVERY" | "REST",
-  hasCompletedSessionToday: boolean
+  hasCompletedSessionToday: boolean,
+  locale: Locale
 ): string {
+  const t = getTodayMessages(locale).subtitles;
   if (hasCompletedSessionToday) {
-    return "Dzisiejszy ruch jest już zaliczony — świetna robota we własnym tempie.";
+    return t.completedToday;
   }
   if (dayType === "TRAINING") {
-    return "Dziś masz zaplanowany trening. Jeśli zabraknie czasu, sesja ratunkowa też utrzymuje Twój rytm.";
+    return t.training;
   }
   if (dayType === "RECOVERY") {
-    return "Dzień spokojnej regeneracji i mobilności — wspiera postęp bez zbędnej presji.";
+    return t.recovery;
   }
-  return "Dzień odpoczynku. Regeneracja wzmacnia ciało i nigdy nie przerywa Twojej serii.";
+  return t.rest;
 }
 
 /**
- * Aggregates the authenticated user's Polish "Dzisiaj" Today dashboard
+ * Aggregates the authenticated user's localized Today dashboard
  * from schedule, active templates, rescue routines, recovery-aware gamification,
  * and conditional nutrition/hydration modules.
  */
 export async function getTodayDashboard(
   db: AppDb,
   user: TodayUserSummaryDto,
-  now: Date = new Date()
+  now: Date = new Date(),
+  localeOverride?: Locale
 ): Promise<TodayDashboardDto> {
   const settings = await getUserSettings(db, user.id);
+  const locale = parseLocale(localeOverride ?? settings.locale);
+  const t = getTodayMessages(locale);
   const timezone = settings.timezone;
   const localDate = getLocalDateString(now, timezone);
   const localTime = getLocalTimeString(now, timezone);
@@ -63,7 +75,7 @@ export async function getTodayDashboard(
   // to avoid single-connection write lock contention and ensure schedule defaults
   // are visible to gamification challenge evaluation.
   const weeklySchedule = await getWeeklySchedule(db, user.id, now);
-  const gamification = await getGamificationOverview(db, user.id, now);
+  const gamification = await getGamificationOverview(db, user.id, now, locale);
 
   const [templates, routines, todayCompletedRows, nutritionSummary] =
     await Promise.all([
@@ -104,15 +116,15 @@ export async function getTodayDashboard(
           )
           .map((entry) => ({
             dayOfWeek: entry.dayOfWeek,
-            dayLabelPl: entry.dayLabelPl,
+            dayLabelPl:
+              getDayName(entry.dayOfWeek, locale) || entry.dayLabelPl,
             dayType: entry.dayType as "RECOVERY" | "REST",
           }))
       : [];
 
   const todaySchedule: TodayScheduleDayDto = {
     dayOfWeek: todayDayOfWeek,
-    dayLabelPl:
-      todayEntry?.dayLabelPl ?? DAY_NAMES_PL[todayDayOfWeek] ?? "Dzisiaj",
+    dayLabelPl: getDayName(todayDayOfWeek, locale) || t.fallbackTodayLabel,
     dayType: todayDayType,
     templateId: todayEntry?.templateId ?? null,
     templateNamePl: todayEntry?.templateNamePl ?? null,
@@ -129,14 +141,17 @@ export async function getTodayDashboard(
     exerciseCount: tpl.items.length,
   }));
 
-  const rescueRoutines: TodayRescueRoutineDto[] = routines.map((r) => ({
-    id: r.id,
-    slug: r.slug,
-    titlePl: r.titlePl,
-    subtitlePl: r.subtitlePl,
-    durationMinutes: r.durationMinutes,
-    energyLevel: r.energyLevel,
-  }));
+  const rescueRoutines: TodayRescueRoutineDto[] = routines.map((r) => {
+    const localized = localizeRescueRoutine(r, locale);
+    return {
+      id: localized.id,
+      slug: localized.slug,
+      titlePl: localized.titlePl,
+      subtitlePl: localized.subtitlePl,
+      durationMinutes: localized.durationMinutes,
+      energyLevel: localized.energyLevel,
+    };
+  });
 
   const featuredRescue =
     rescueRoutines.find((r) => r.energyLevel === "LOW") ??
@@ -151,8 +166,8 @@ export async function getTodayDashboard(
     },
     localDate,
     timezone,
-    greetingPl: buildGreetingPl(user.displayName, localTime),
-    subtitlePl: buildSubtitlePl(todayDayType, hasCompletedSessionToday),
+    greetingPl: buildGreeting(user.displayName, localTime, locale),
+    subtitlePl: buildSubtitle(todayDayType, hasCompletedSessionToday, locale),
     todaySchedule,
     activeTemplates,
     rescueRoutines,

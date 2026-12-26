@@ -14,11 +14,22 @@ import {
   Sparkles,
 } from "lucide-react";
 import {
-  DAY_TYPE_LABELS_PL,
   type DayType,
   type ScheduleEntryDto,
   type WeeklyScheduleDto,
 } from "@/features/schedule/contracts";
+import {
+  getDayName,
+  getDayShortLabel,
+  getDayTypeLabel,
+} from "@/lib/i18n/catalog/labels";
+import { useLocale } from "@/lib/i18n/client";
+import {
+  formatRescheduledMessage,
+  formatScheduleBalanceSummary,
+  formatScheduleSessionsBadge,
+  getScheduleMessages,
+} from "@/lib/i18n/messages/schedule";
 import {
   ActionButton,
   EditorialBadge,
@@ -49,24 +60,18 @@ const DAY_TYPES: readonly DayType[] = ["TRAINING", "RECOVERY", "REST"];
 
 const MONOLITH_BY_DAY_TYPE: Record<
   DayType,
-  { src: string; altPrefixPl: string; roleTitlePl: string; barClass: string }
+  { src: string; barClass: string }
 > = {
   TRAINING: {
     src: GENERATED_ASSETS.monolithStrength,
-    altPrefixPl: "Kobaltowy monolit siły",
-    roleTitlePl: "Filar siły",
     barClass: "border-b-[3px] border-b-primary",
   },
   RECOVERY: {
     src: GENERATED_ASSETS.monolithRecovery,
-    altPrefixPl: "Terakotowa stela regeneracji",
-    roleTitlePl: "Łuk regeneracji",
     barClass: "border-b-[3px] border-b-terracotta",
   },
   REST: {
     src: GENERATED_ASSETS.monolithRest,
-    altPrefixPl: "Trawertynowy blok ciszy i odpoczynku",
-    roleTitlePl: "Cisza i odpoczynek",
     barClass: "border-b-[3px] border-b-brass",
   },
 };
@@ -105,6 +110,8 @@ function extractErrorMessage(body: ApiFailureShape, fallback: string): string {
 
 export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
   const router = useRouter();
+  const { locale } = useLocale();
+  const t = getScheduleMessages(locale);
 
   const [schedule, setSchedule] = useState<WeeklyScheduleDto>(initialSchedule);
   const [draftEntries, setDraftEntries] = useState<ScheduleEntryDto[]>(
@@ -217,10 +224,7 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
       const body = (await res.json()) as ApiEnvelope<WeeklyScheduleDto>;
       if (!res.ok || !body.ok) {
         setErrorMessage(
-          extractErrorMessage(
-            body as ApiFailureShape,
-            "Nie udało się zapisać planu tygodnia."
-          )
+          extractErrorMessage(body as ApiFailureShape, t.status.saveFailed)
         );
         return false;
       }
@@ -228,11 +232,11 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
       setSchedule(body.data);
       setDraftEntries(body.data.entries);
       setHasUnsavedChanges(false);
-      setStatusMessage("Plan tygodnia został zapisany.");
+      setStatusMessage(t.status.saved);
       router.refresh();
       return true;
     } catch {
-      setErrorMessage("Brak połączenia z serwerem. Spróbuj ponownie.");
+      setErrorMessage(t.status.networkError);
       return false;
     } finally {
       setIsSaving(false);
@@ -268,28 +272,21 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
       }>;
       if (!res.ok || !body.ok) {
         setErrorMessage(
-          extractErrorMessage(
-            body as ApiFailureShape,
-            "Nie udało się przesunąć treningu."
-          )
+          extractErrorMessage(body as ApiFailureShape, t.status.rescheduleFailed)
         );
         return;
       }
 
-      const targetDayName =
-        body.data.schedule.entries.find((e) => e.dayOfWeek === toDay)
-          ?.dayLabelPl ?? "";
+      const targetDayName = getDayName(toDay, locale);
 
       setSchedule(body.data.schedule);
       setDraftEntries(body.data.schedule.entries);
       setHasUnsavedChanges(false);
       setReschedulingFromDay(null);
-      setStatusMessage(
-        `Przeniesiono trening na dzień ${targetDayName} bez utraty rytmu.`
-      );
+      setStatusMessage(formatRescheduledMessage(targetDayName, locale));
       router.refresh();
     } catch {
-      setErrorMessage("Brak połączenia z serwerem. Spróbuj ponownie.");
+      setErrorMessage(t.status.networkError);
     } finally {
       setIsRescheduling(false);
     }
@@ -303,16 +300,12 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
     setStatusMessage(null);
 
     if (!pushSupported) {
-      setErrorMessage(
-        "Powiadomienia push wymagają dodania ForFit do ekranu początkowego iPhone."
-      );
+      setErrorMessage(t.status.pushNotSupported);
       return;
     }
 
     if (!schedule.vapidPublicKey) {
-      setErrorMessage(
-        "Serwer nie ma jeszcze skonfigurowanego klucza publicznego VAPID."
-      );
+      setErrorMessage(t.status.vapidMissing);
       return;
     }
 
@@ -320,9 +313,7 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
     try {
       const permission = await Notification.requestPermission();
       if (permission !== "granted") {
-        setErrorMessage(
-          "Zgoda na powiadomienia nie została przyznana. Możesz włączyć ją w ustawieniach urządzenia."
-        );
+        setErrorMessage(t.status.permissionDenied);
         return;
       }
 
@@ -343,9 +334,7 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
       const auth = subJson.keys?.auth;
 
       if (!endpoint || !p256dh || !auth) {
-        setErrorMessage(
-          "Przeglądarka nie zwróciła pełnych kluczy subskrypcji Web Push."
-        );
+        setErrorMessage(t.status.keysMissing);
         return;
       }
 
@@ -363,10 +352,7 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
       }>;
       if (!subRes.ok || !subBody.ok) {
         setErrorMessage(
-          extractErrorMessage(
-            subBody as ApiFailureShape,
-            "Nie udało się zapisać subskrypcji powiadomień."
-          )
+          extractErrorMessage(subBody as ApiFailureShape, t.status.subscribeFailed)
         );
         return;
       }
@@ -377,9 +363,7 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
         body: JSON.stringify({ remindersEnabled: true }),
       });
       if (!settingsRes.ok) {
-        setErrorMessage(
-          "Zapisano urządzenie, ale nie udało się włączyć przełącznika przypomnień."
-        );
+        setErrorMessage(t.status.settingsToggleFailed);
         return;
       }
 
@@ -389,10 +373,10 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
         subscriptionCount: Math.max(1, prev.subscriptionCount),
         settings: { ...prev.settings, remindersEnabled: true },
       }));
-      setStatusMessage("Włączono łagodne przypomnienia na dni treningowe.");
+      setStatusMessage(t.status.pushEnabled);
       router.refresh();
     } catch {
-      setErrorMessage("Nie udało się aktywować powiadomień na tym urządzeniu.");
+      setErrorMessage(t.status.pushEnableFailed);
     } finally {
       setIsPushBusy(false);
     }
@@ -440,10 +424,10 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
         subscriptionCount: 0,
         settings: { ...prev.settings, remindersEnabled: false },
       }));
-      setStatusMessage("Łagodne przypomnienia zostały wyłączone.");
+      setStatusMessage(t.status.pushDisabled);
       router.refresh();
     } catch {
-      setErrorMessage("Nie udało się wyłączyć przypomnień. Spróbuj ponownie.");
+      setErrorMessage(t.status.pushDisableFailed);
     } finally {
       setIsPushBusy(false);
     }
@@ -465,23 +449,18 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
       }>;
       if (!res.ok || !body.ok) {
         setErrorMessage(
-          extractErrorMessage(
-            body as ApiFailureShape,
-            "Nie udało się wysłać próbnego powiadomienia."
-          )
+          extractErrorMessage(body as ApiFailureShape, t.status.testFailed)
         );
         return;
       }
 
       if (body.data.sent > 0) {
-        setStatusMessage("Wysłano próbne spokojne powiadomienie.");
+        setStatusMessage(t.status.testSent);
       } else {
-        setErrorMessage(
-          "Powiadomienie próbne nie dotarło — sprawdź uprawnienia przeglądarki."
-        );
+        setErrorMessage(t.status.testNotDelivered);
       }
     } catch {
-      setErrorMessage("Brak połączenia z serwerem. Spróbuj ponownie.");
+      setErrorMessage(t.status.networkError);
     } finally {
       setIsPushBusy(false);
     }
@@ -497,24 +476,22 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
       <header className="relative overflow-hidden rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-monolith-deep shadow-[var(--ui-shadow-sm)]">
         <img
           src={GENERATED_ASSETS.colonnadeRhythm}
-          alt="Siedem trawertynowych filarów kolumnady odbijających się w spokojnym basenie bazaltowym"
+          alt={t.hero.alt}
           className="absolute inset-0 h-full w-full object-cover object-[50%_40%]"
         />
         <div className="relative z-10 flex min-h-[14.5rem] flex-col justify-end gap-2 bg-gradient-to-r from-monolith-deep/92 via-monolith-deep/70 to-monolith-deep/20 p-6 text-monolith-fg sm:p-7">
           <p className="font-mono text-xs font-medium uppercase tracking-[0.14em] text-monolith-brass">
-            Kolumnada 7 filarów
+            {t.hero.eyebrow}
           </p>
           <h1 className="font-display text-[clamp(1.875rem,3.6vw,2.75rem)] font-bold leading-[1.06] tracking-[-0.025em] text-monolith-fg">
-            Plan tygodnia
+            {t.hero.title}
           </h1>
           <p className="max-w-[58ch] text-sm leading-relaxed text-monolith-muted sm:text-[0.96rem]">
-            Zaplanuj dni treningowe, regenerację i odpoczynek bez presji. Gdy
-            dzień się zmieni, jednym kliknięciem przesuniesz trening w ramach
-            tygodnia.
+            {t.hero.description}
           </p>
           <p className="mt-1 font-mono text-xs uppercase tracking-[0.08em] text-monolith-fg/90 tabular-nums">
-            7 dni · {trainingDaysCount} filary siły · {recoveryDaysCount}{" "}
-            regeneracji · bez presji
+            {t.hero.pillarsLabel} · {trainingDaysCount} {t.hero.strengthWord} ·{" "}
+            {recoveryDaysCount} {t.hero.recoveryWord} · {t.hero.noPressure}
           </p>
         </div>
       </header>
@@ -541,17 +518,23 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
               aria-hidden="true"
             />
             <h2 className="font-display text-lg font-bold tracking-[-0.015em] text-ink">
-              Równowaga tygodnia
+              {t.balance.title}
             </h2>
           </div>
           <EditorialBadge tone="accent" className="tabular-nums">
-            {trainingDaysCount} / {schedule.settings.targetSessionsPerWeek}{" "}
-            sesje
+            {formatScheduleSessionsBadge(
+              trainingDaysCount,
+              schedule.settings.targetSessionsPerWeek,
+              locale
+            )}
           </EditorialBadge>
         </div>
         <p className="mt-2.5 text-sm leading-relaxed text-muted tabular-nums">
-          Zaplanowano {trainingDaysCount} dni treningowe oraz{" "}
-          {recoveryOrRestCount} dni regeneracji i odpoczynku.
+          {formatScheduleBalanceSummary(
+            trainingDaysCount,
+            recoveryOrRestCount,
+            locale
+          )}
         </p>
 
         {/* Monolith material legend */}
@@ -561,41 +544,43 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
               className="h-2.5 w-2.5 rounded-[1px] bg-primary"
               aria-hidden="true"
             />
-            Trening · Filar siły
+            {t.balance.legendTraining}
           </span>
           <span className="inline-flex items-center gap-2">
             <span
               className="h-2.5 w-2.5 rounded-[1px] bg-terracotta"
               aria-hidden="true"
             />
-            Regeneracja · Łuk oddechu
+            {t.balance.legendRecovery}
           </span>
           <span className="inline-flex items-center gap-2">
             <span
               className="h-2.5 w-2.5 rounded-[1px] border border-border-subtle bg-surface"
               aria-hidden="true"
             />
-            Odpoczynek · Cisza
+            {t.balance.legendRest}
           </span>
         </div>
 
         {recoveryOrRestCount === 0 ? (
           <p className="mt-2.5 text-xs font-medium text-terracotta">
-            Warto zostawić co najmniej 1 dzień na regenerację lub spokojny
-            odpoczynek.
+            {t.balance.noRestWarning}
           </p>
         ) : null}
       </EditorialSurface>
 
       {/* Mon-Sun Sculptural Monolith Planner Grid */}
       <section
-        aria-label="Harmonogram tygodnia"
+        aria-label={t.planner.ariaLabel}
         className="grid grid-cols-1 gap-4 md:grid-cols-2"
       >
         {draftEntries.map((entry) => {
           const isToday = entry.dayOfWeek === schedule.todayDayOfWeek;
           const isPickerOpen = reschedulingFromDay === entry.dayOfWeek;
           const monolith = MONOLITH_BY_DAY_TYPE[entry.dayType];
+          const monolithCopy = t.monoliths[entry.dayType];
+          const dayName = getDayName(entry.dayOfWeek, locale);
+          const shortLabel = getDayShortLabel(entry.dayOfWeek, locale);
 
           return (
             <article
@@ -613,16 +598,16 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
               >
                 <img
                   src={monolith.src}
-                  alt={`${monolith.altPrefixPl} — ${entry.dayLabelPl}`}
+                  alt={`${monolithCopy.altPrefix} — ${dayName}`}
                   className="h-full w-full object-cover object-[50%_54%] transition-transform duration-300"
                 />
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-monolith-deep/85 via-monolith-deep/45 to-transparent px-4 py-2.5 text-monolith-fg">
                   <span className="font-mono text-xs font-medium uppercase tracking-[0.1em]">
-                    {entry.shortLabelPl} · {monolith.roleTitlePl}
+                    {shortLabel} · {monolithCopy.roleTitle}
                   </span>
                   {isToday ? (
                     <span className="rounded-[var(--ui-radius-sm)] bg-terracotta px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-monolith-fg">
-                      Dzisiaj
+                      {t.planner.todayBadge}
                     </span>
                   ) : null}
                 </div>
@@ -631,7 +616,7 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
               <div className="flex flex-1 flex-col gap-3.5 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-display text-lg font-bold tracking-[-0.015em] text-ink">
-                    {entry.dayLabelPl}
+                    {dayName}
                   </h3>
 
                   {entry.dayType === "TRAINING" &&
@@ -647,7 +632,7 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
                       className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[var(--ui-radius-sm)] border border-primary/35 bg-accent-soft px-3.5 py-2 text-sm font-semibold text-primary transition-colors hover:border-primary hover:bg-primary hover:text-primary-fg disabled:cursor-not-allowed disabled:opacity-55 ${FOCUS_RING_CLASS}`}
                     >
                       <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
-                      Przesuń trening
+                      {t.planner.rescheduleBtn}
                     </button>
                   ) : null}
                 </div>
@@ -655,7 +640,7 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
                 {/* Day type selector */}
                 <div
                   role="group"
-                  aria-label={`Typ dnia dla ${entry.dayLabelPl}`}
+                  aria-label={`${t.planner.dayTypeGroupPrefix} ${dayName}`}
                   className="grid grid-cols-3 gap-2"
                 >
                   {DAY_TYPES.map((type) => {
@@ -678,7 +663,7 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
                             : "border-border-subtle bg-canvas text-muted hover:border-primary/50 hover:text-ink"
                         }`}
                       >
-                        {DAY_TYPE_LABELS_PL[type]}
+                        {getDayTypeLabel(type, locale)}
                       </button>
                     );
                   })}
@@ -692,11 +677,11 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
                         htmlFor={`plan-tpl-${entry.dayOfWeek}`}
                         className="font-mono text-xs font-medium uppercase tracking-[0.06em] text-muted"
                       >
-                        Szablon treningu
+                        {t.planner.templateLabel}
                       </label>
                       <EditorialSelect
                         id={`plan-tpl-${entry.dayOfWeek}`}
-                        aria-label={`Szablon treningu dla ${entry.dayLabelPl}`}
+                        aria-label={`${t.planner.templateAriaPrefix} ${dayName}`}
                         value={entry.templateId ?? ""}
                         onChange={(e) =>
                           updateDraftDay(entry.dayOfWeek, {
@@ -704,10 +689,10 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
                           })
                         }
                       >
-                        <option value="">Dowolny trening / bez szablonu</option>
+                        <option value="">{t.planner.templateEmptyOption}</option>
                         {schedule.templates.map((tpl) => (
                           <option key={tpl.id} value={tpl.id}>
-                            {tpl.namePl} ({tpl.estimatedMinutes} min)
+                            {tpl.namePl} ({tpl.estimatedMinutes} {t.planner.minutesSuffix})
                           </option>
                         ))}
                       </EditorialSelect>
@@ -719,11 +704,11 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
                         className="flex items-center gap-1 font-mono text-xs font-medium uppercase tracking-[0.06em] text-muted"
                       >
                         <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                        Pora
+                        {t.planner.timeLabel}
                       </label>
                       <EditorialInput
                         id={`plan-time-${entry.dayOfWeek}`}
-                        aria-label={`Preferowana godzina dla ${entry.dayLabelPl}`}
+                        aria-label={`${t.planner.timeAriaPrefix} ${dayName}`}
                         type="time"
                         value={entry.preferredTime}
                         onChange={(e) =>
@@ -737,8 +722,7 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
                   </div>
                 ) : (
                   <p className="border-t border-hairline pt-2.5 text-xs leading-relaxed text-muted">
-                    Dzień pełnego odpoczynku — brak przypomnień i pełne
-                    zachowanie serii.
+                    {t.planner.restDescription}
                   </p>
                 )}
 
@@ -746,7 +730,7 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
                 {isPickerOpen ? (
                   <div className="rounded-[var(--ui-radius-sm)] border border-primary/30 bg-accent-soft p-3.5">
                     <p className="text-sm font-medium text-ink">
-                      Wybierz nowy dzień w tym tygodniu — bez żadnej kary:
+                      {t.planner.reschedulePrompt}
                     </p>
                     <div className="mt-2.5 flex flex-wrap gap-2">
                       {availableSwapTargets.map((target) => (
@@ -759,7 +743,8 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
                           disabled={isRescheduling}
                           className={`inline-flex min-h-11 cursor-pointer items-center rounded-[var(--ui-radius-sm)] border border-border-subtle bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:border-primary hover:bg-primary hover:text-primary-fg disabled:cursor-not-allowed disabled:opacity-55 ${FOCUS_RING_CLASS}`}
                         >
-                          {target.dayLabelPl} ({DAY_TYPE_LABELS_PL[target.dayType]})
+                          {getDayName(target.dayOfWeek, locale)} (
+                          {getDayTypeLabel(target.dayType, locale)})
                         </button>
                       ))}
                       <button
@@ -767,7 +752,7 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
                         onClick={() => setReschedulingFromDay(null)}
                         className={`inline-flex min-h-11 cursor-pointer items-center rounded-[var(--ui-radius-sm)] border border-transparent px-3 py-2 text-sm font-medium text-muted hover:text-ink ${FOCUS_RING_CLASS}`}
                       >
-                        Anuluj
+                        {t.planner.cancelBtn}
                       </button>
                     </div>
                   </div>
@@ -785,10 +770,10 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
         className="w-full py-3 text-base"
       >
         {isSaving
-          ? "Zapisywanie planu..."
+          ? t.planner.saveSaving
           : hasUnsavedChanges
-            ? "Zapisz plan tygodnia"
-            : "Zapisz zmiany planu"}
+            ? t.planner.saveUnsaved
+            : t.planner.saveDefault}
       </ActionButton>
 
       {/* Non-intrusive Web Push Reminders */}
@@ -800,19 +785,18 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
           />
           <div className="flex flex-col gap-1">
             <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-terracotta">
-              Spokojny impuls · Web Push
+              {t.push.eyebrow}
             </p>
             <h2 className="font-display text-lg font-bold tracking-[-0.015em] text-ink">
-              Łagodne przypomnienia (Web Push)
+              {t.push.title}
             </h2>
             <p className="text-sm leading-relaxed text-muted">
-              Wysyłamy spokojne przypomnienie wyłącznie w zaplanowane dni
-              treningowe, poza ciszą nocną (
+              {t.push.descriptionBefore}
               <span className="font-mono tabular-nums text-ink">
                 {schedule.settings.quietHoursStart}–
                 {schedule.settings.quietHoursEnd}
               </span>
-              ) i nigdy po ukończonym już treningu lub sesji ratunkowej.
+              {t.push.descriptionAfter}
             </p>
           </div>
         </div>
@@ -824,13 +808,9 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
               aria-hidden="true"
             />
             <div className="flex flex-col gap-1">
-              <p className="font-medium">
-                Tryb powiadomień wymaga aplikacji na ekranie początkowym
-              </p>
+              <p className="font-medium">{t.push.iosTitle}</p>
               <p className="text-xs leading-relaxed text-muted">
-                Na iPhone powiadomienia push działają po dodaniu ForFit do
-                ekranu początkowego (Udostępnij &rarr; Do ekranu początkowego) w
-                iOS 16.4+.
+                {t.push.iosDescription}
               </p>
             </div>
           </div>
@@ -844,9 +824,7 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
                 className="w-full py-3 text-base"
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
-                {isPushBusy
-                  ? "Aktywowanie..."
-                  : "Włącz łagodne przypomnienia"}
+                {isPushBusy ? t.push.enablingBtn : t.push.enableBtn}
               </ActionButton>
             ) : (
               <div className="flex flex-col gap-2 sm:flex-row">
@@ -857,7 +835,7 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
                   className="flex-1"
                 >
                   <Bell className="h-4 w-4" aria-hidden="true" />
-                  Wyślij próbne powiadomienie
+                  {t.push.testBtn}
                 </ActionButton>
                 <ActionButton
                   variant="brass"
@@ -866,7 +844,7 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
                   className="flex-1"
                 >
                   <BellOff className="h-4 w-4" aria-hidden="true" />
-                  Wyłącz przypomnienia
+                  {t.push.disableBtn}
                 </ActionButton>
               </div>
             )}
@@ -878,7 +856,7 @@ export function ScheduleClient({ initialSchedule }: ScheduleClientProps) {
             href="/ustawienia"
             className={`inline-flex min-h-11 items-center rounded-[var(--ui-radius-sm)] text-sm font-semibold text-primary hover:underline ${FOCUS_RING_CLASS}`}
           >
-            Zmień godziny ciszy nocnej i strefę czasową w Ustawieniach &rarr;
+            {t.push.settingsLink}
           </Link>
         </div>
       </EditorialSurface>

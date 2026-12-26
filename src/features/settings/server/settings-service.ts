@@ -7,6 +7,7 @@ function toDto(row: typeof userSettings.$inferSelect): UserSettingsDto {
   return {
     userId: row.userId,
     theme: row.theme,
+    locale: row.locale,
     targetSessionsPerWeek: row.targetSessionsPerWeek,
     nutritionEnabled: row.nutritionEnabled,
     waterGoalMl: row.waterGoalMl,
@@ -39,6 +40,7 @@ export async function getUserSettings(
     .values({
       userId,
       theme: "light",
+      locale: "pl",
       targetSessionsPerWeek: 3,
       nutritionEnabled: true,
       waterGoalMl: 2000,
@@ -72,6 +74,7 @@ export async function updateUserSettings(
     .update(userSettings)
     .set({
       theme: input.theme ?? current.theme,
+      locale: input.locale ?? current.locale,
       targetSessionsPerWeek:
         input.targetSessionsPerWeek ?? current.targetSessionsPerWeek,
       nutritionEnabled: input.nutritionEnabled ?? current.nutritionEnabled,

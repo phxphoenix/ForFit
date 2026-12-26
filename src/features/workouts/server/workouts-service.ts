@@ -39,6 +39,11 @@ import {
   zodErrorToFieldErrors,
 } from "@/lib/api";
 import { getLocalDateString } from "@/lib/dates";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import {
+  localizeExercise,
+  localizeExerciseName,
+} from "@/lib/i18n/catalog";
 
 type DbExecutor = AppDb | BaseSQLiteDatabase<"async", ResultSet, typeof schema>;
 type ExerciseRow = typeof exercises.$inferSelect;
@@ -93,7 +98,8 @@ async function resolveAccessibleExercises(
 
 async function hydrateTemplates(
   db: DbExecutor,
-  templateRows: Array<typeof workoutTemplates.$inferSelect>
+  templateRows: Array<typeof workoutTemplates.$inferSelect>,
+  locale: Locale = DEFAULT_LOCALE
 ): Promise<WorkoutTemplateDto[]> {
   if (templateRows.length === 0) {
     return [];
@@ -119,7 +125,7 @@ async function hydrateTemplates(
       sortOrder: row.item.sortOrder,
       targetSets: row.item.targetSets,
       defaultRestSec: row.item.defaultRestSec,
-      exercise: toExerciseDto(row.exercise),
+      exercise: localizeExercise(toExerciseDto(row.exercise), locale),
     });
     itemsByTemplate.set(row.item.templateId, list);
   }
@@ -137,7 +143,8 @@ async function hydrateTemplates(
 
 export async function listWorkoutTemplates(
   db: AppDb,
-  userId: string
+  userId: string,
+  locale: Locale = DEFAULT_LOCALE
 ): Promise<WorkoutTemplateDto[]> {
   const rows = await db
     .select()
@@ -145,14 +152,15 @@ export async function listWorkoutTemplates(
     .where(eq(workoutTemplates.userId, userId))
     .orderBy(desc(workoutTemplates.updatedAt), asc(workoutTemplates.namePl));
 
-  return hydrateTemplates(db, rows);
+  return hydrateTemplates(db, rows, locale);
 }
 
 export async function createWorkoutTemplate(
   db: AppDb,
   userId: string,
   rawInput: CreateTemplateInput | unknown,
-  now: Date = new Date()
+  now: Date = new Date(),
+  locale: Locale = DEFAULT_LOCALE
 ): Promise<WorkoutTemplateDto> {
   const parsed = CreateTemplateSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -209,7 +217,7 @@ export async function createWorkoutTemplate(
     )
     .limit(1);
 
-  const hydrated = await hydrateTemplates(db, createdRows);
+  const hydrated = await hydrateTemplates(db, createdRows, locale);
   const created = hydrated[0];
   if (!created) {
     throw new NotFoundError("Nie udało się odczytać utworzonego planu.");
@@ -222,7 +230,8 @@ export async function updateWorkoutTemplate(
   userId: string,
   templateId: string,
   rawInput: UpdateTemplateInput | unknown,
-  now: Date = new Date()
+  now: Date = new Date(),
+  locale: Locale = DEFAULT_LOCALE
 ): Promise<WorkoutTemplateDto> {
   const parsed = UpdateTemplateSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -307,7 +316,7 @@ export async function updateWorkoutTemplate(
     )
     .limit(1);
 
-  const hydrated = await hydrateTemplates(db, updatedRows);
+  const hydrated = await hydrateTemplates(db, updatedRows, locale);
   const updated = hydrated[0];
   if (!updated) {
     throw new NotFoundError("Nie znaleziono planu treningowego.");
@@ -432,7 +441,8 @@ export async function getPreviousExercisePerformance(
 async function hydrateSessions(
   db: DbExecutor,
   sessionRows: Array<typeof workoutSessions.$inferSelect>,
-  userId: string
+  userId: string,
+  locale: Locale = DEFAULT_LOCALE
 ): Promise<WorkoutSessionDto[]> {
   if (sessionRows.length === 0) {
     return [];
@@ -442,7 +452,9 @@ async function hydrateSessions(
   const setRows = await db
     .select({
       set: workoutSets,
+      exerciseSlug: exercises.slug,
       exerciseNamePl: exercises.namePl,
+      exerciseIsSystem: exercises.isSystem,
       setType: exercises.setType,
     })
     .from(workoutSets)
@@ -461,7 +473,12 @@ async function hydrateSessions(
     list.push({
       id: row.set.id,
       exerciseId: row.set.exerciseId,
-      exerciseNamePl: row.exerciseNamePl,
+      exerciseNamePl: localizeExerciseName(
+        row.exerciseSlug,
+        row.exerciseNamePl,
+        row.exerciseIsSystem,
+        locale
+      ),
       setType: row.setType,
       setOrder: row.set.setOrder,
       reps: row.set.reps,
@@ -492,7 +509,8 @@ async function hydrateSessions(
 export async function listWorkoutSessions(
   db: AppDb,
   userId: string,
-  limit = 20
+  limit = 20,
+  locale: Locale = DEFAULT_LOCALE
 ): Promise<WorkoutSessionDto[]> {
   const safeLimit = Math.min(50, Math.max(1, Math.trunc(limit)));
   const rows = await db
@@ -502,7 +520,7 @@ export async function listWorkoutSessions(
     .orderBy(desc(workoutSessions.completedAt))
     .limit(safeLimit);
 
-  return hydrateSessions(db, rows, userId);
+  return hydrateSessions(db, rows, userId, locale);
 }
 
 export async function createWorkoutSession(
@@ -511,6 +529,7 @@ export async function createWorkoutSession(
   rawInput: CreateWorkoutSessionInput | unknown,
   options?: {
     now?: Date;
+    locale?: Locale;
     beforeCommitHook?: () => Promise<void>;
   }
 ): Promise<CreateWorkoutSessionResultDto> {
@@ -606,6 +625,7 @@ export async function createWorkoutSession(
   const startedAtIso = startedAtDate.toISOString();
   const completedAtIso = completedAtDate.toISOString();
 
+  const responseLocale = options?.locale ?? DEFAULT_LOCALE;
   const preparedSets = input.sets.map((s) => {
     const ex = exerciseMap.get(s.exerciseId)!;
     return {
@@ -613,7 +633,12 @@ export async function createWorkoutSession(
       sessionId,
       userId,
       exerciseId: s.exerciseId,
-      exerciseNamePl: ex.namePl,
+      exerciseNamePl: localizeExerciseName(
+        ex.slug,
+        ex.namePl,
+        ex.isSystem,
+        responseLocale
+      ),
       setType: ex.setType,
       setOrder: s.setOrder,
       reps: s.reps ?? null,

@@ -11,12 +11,8 @@ import {
   ZoomIn,
 } from "lucide-react";
 import {
-  EQUIPMENT_LABELS_PL,
   EquipmentTypeSchema,
-  MOVEMENT_PATTERN_LABELS_PL,
-  PRIMARY_MUSCLE_LABELS_PL,
   PrimaryMuscleSchema,
-  SET_TYPE_LABELS_PL,
   isSafeVideoUrl,
   type EquipmentType,
   type ExerciseDto,
@@ -37,6 +33,23 @@ import {
   resolveExerciseMedia,
   type ExerciseMediaEntry,
 } from "@/components/ui/theme-constants";
+import {
+  toLocalizedLowerCase,
+  useLocale,
+  type Locale,
+} from "@/lib/i18n";
+import {
+  getEquipmentLabel,
+  getMovementPatternLabel,
+  getPrimaryMuscleLabel,
+  getSetTypeLabel,
+  localizeExercise,
+  localizeExerciseMediaAlt,
+} from "@/lib/i18n/catalog";
+import {
+  getExercisesMessages,
+  type ExercisesMessages,
+} from "@/lib/i18n/messages/exercises";
 
 type ExerciseLibraryClientProps = {
   initialExercises: ExerciseDto[];
@@ -51,9 +64,8 @@ function isDirectVideoFileUrl(url: string): boolean {
   }
 }
 
-function normalizePolish(value: string): string {
-  return value
-    .toLocaleLowerCase("pl-PL")
+function normalizeForSearch(value: string, locale: Locale): string {
+  return toLocalizedLowerCase(value, locale)
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/ł/g, "l");
@@ -72,16 +84,22 @@ const FROSTED_ICON_BTN_CLASS =
 type AtelierMediaStageProps = {
   exercise: ExerciseDto;
   media: ExerciseMediaEntry;
+  locale: Locale;
+  t: ExercisesMessages;
   onOpenLightbox: () => void;
 };
 
 function AtelierMediaStage({
   exercise,
   media,
+  locale,
+  t,
   onOpenLightbox,
 }: AtelierMediaStageProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+
+  const mediaAlt = localizeExerciseMediaAlt(exercise.slug, media.altPl, locale);
 
   function handleTogglePlayback() {
     const video = videoRef.current;
@@ -116,7 +134,7 @@ function AtelierMediaStage({
         playsInline
         preload="metadata"
         data-media-source="atelier"
-        aria-label={media.altPl}
+        aria-label={mediaAlt}
         onPause={() => setIsPlaying(false)}
         onPlay={() => setIsPlaying(true)}
         className="h-full w-full object-cover object-[center_22%]"
@@ -130,7 +148,7 @@ function AtelierMediaStage({
       <button
         type="button"
         onClick={onOpenLightbox}
-        aria-label={`Powiększ animację: ${exercise.namePl}`}
+        aria-label={t.media.zoomStageAria(exercise.namePl)}
         className={`absolute inset-0 z-[1] min-h-11 cursor-zoom-in bg-transparent ${FOCUS_RING_CLASS}`}
       />
       {/* Discreet circular frosted-glass Play/Pause & Zoom controls */}
@@ -144,10 +162,10 @@ function AtelierMediaStage({
           aria-pressed={isPlaying}
           aria-label={
             isPlaying
-              ? `Wstrzymaj animację: ${exercise.namePl}`
-              : `Odtwórz animację: ${exercise.namePl}`
+              ? t.media.pauseAria(exercise.namePl)
+              : t.media.playAria(exercise.namePl)
           }
-          title={isPlaying ? "Wstrzymaj" : "Odtwórz"}
+          title={isPlaying ? t.media.pauseTitle : t.media.playTitle}
           className={`${FROSTED_ICON_BTN_CLASS} ${FOCUS_RING_CLASS}`}
         >
           {isPlaying ? (
@@ -162,8 +180,8 @@ function AtelierMediaStage({
             event.stopPropagation();
             onOpenLightbox();
           }}
-          aria-label={`Powiększ podgląd techniki: ${exercise.namePl}`}
-          title="Powiększ"
+          aria-label={t.media.zoomAria(exercise.namePl)}
+          title={t.media.zoomTitle}
           className={`${FROSTED_ICON_BTN_CLASS} ${FOCUS_RING_CLASS}`}
         >
           <ZoomIn className="h-4 w-4" aria-hidden="true" />
@@ -176,10 +194,18 @@ function AtelierMediaStage({
 type CinemaLightboxProps = {
   exercise: ExerciseDto | null;
   media: ExerciseMediaEntry | null;
+  locale: Locale;
+  t: ExercisesMessages;
   onClose: () => void;
 };
 
-function CinemaLightbox({ exercise, media, onClose }: CinemaLightboxProps) {
+function CinemaLightbox({
+  exercise,
+  media,
+  locale,
+  t,
+  onClose,
+}: CinemaLightboxProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
 
@@ -233,10 +259,10 @@ function CinemaLightbox({ exercise, media, onClose }: CinemaLightboxProps) {
     <SheetDialog
       open={exercise !== null && media !== null}
       onClose={onClose}
-      title={exercise?.namePl ?? "Podgląd techniki"}
+      title={exercise?.namePl ?? t.lightbox.fallbackTitle}
       subtitle={
         exercise
-          ? `${PRIMARY_MUSCLE_LABELS_PL[exercise.primaryMuscle]} · ${EQUIPMENT_LABELS_PL[exercise.equipment]} · ${MOVEMENT_PATTERN_LABELS_PL[exercise.movementPattern]}`
+          ? `${getPrimaryMuscleLabel(exercise.primaryMuscle, locale)} · ${getEquipmentLabel(exercise.equipment, locale)} · ${getMovementPatternLabel(exercise.movementPattern, locale)}`
           : undefined
       }
       className="max-w-2xl"
@@ -253,7 +279,11 @@ function CinemaLightbox({ exercise, media, onClose }: CinemaLightboxProps) {
               playsInline
               preload="metadata"
               data-media-source="lightbox"
-              aria-label={media.altPl}
+              aria-label={localizeExerciseMediaAlt(
+                exercise.slug,
+                media.altPl,
+                locale
+              )}
               onPause={() => setIsPlaying(false)}
               onPlay={() => setIsPlaying(true)}
               className="h-full w-full object-cover object-[center_22%]"
@@ -265,10 +295,10 @@ function CinemaLightbox({ exercise, media, onClose }: CinemaLightboxProps) {
                 aria-pressed={isPlaying}
                 aria-label={
                   isPlaying
-                    ? `Wstrzymaj animację w podglądzie: ${exercise.namePl}`
-                    : `Odtwórz animację w podglądzie: ${exercise.namePl}`
+                    ? t.lightbox.pauseAria(exercise.namePl)
+                    : t.lightbox.playAria(exercise.namePl)
                 }
-                title={isPlaying ? "Wstrzymaj" : "Odtwórz"}
+                title={isPlaying ? t.media.pauseTitle : t.media.playTitle}
                 className={`${FROSTED_ICON_BTN_CLASS} ${FOCUS_RING_CLASS}`}
               >
                 {isPlaying ? (
@@ -288,7 +318,7 @@ function CinemaLightbox({ exercise, media, onClose }: CinemaLightboxProps) {
                   className="rounded-[var(--ui-radius-sm)] border border-hairline border-l-2 border-l-brass bg-canvas px-3.5 py-2.5"
                 >
                   <p className="font-mono text-[0.68rem] font-medium uppercase tracking-[0.09em] text-terracotta">
-                    Wskazówka {String(index + 1).padStart(2, "0")}
+                    {t.lightbox.cueLabel(index)}
                   </p>
                   <p className="mt-1 text-sm leading-relaxed text-ink">{cue}</p>
                 </div>
@@ -301,19 +331,20 @@ function CinemaLightbox({ exercise, media, onClose }: CinemaLightboxProps) {
               <ExerciseIllustration
                 svgPoseKey={exercise.svgPoseKey}
                 titlePl={exercise.namePl}
+                locale={locale}
                 className="h-14 w-20 shrink-0"
               />
               <div className="flex flex-col gap-0.5">
                 <span className="font-mono text-xs uppercase tracking-[0.08em] text-muted">
-                  Rysunek Modulora
+                  {t.lightbox.modulorLabel}
                 </span>
                 <span className="text-xs text-muted">
-                  {SET_TYPE_LABELS_PL[exercise.setType]}
+                  {getSetTypeLabel(exercise.setType, locale)}
                 </span>
               </div>
             </div>
             <ActionButton variant="secondary" onClick={onClose}>
-              Zamknij podgląd
+              {t.lightbox.close}
             </ActionButton>
           </div>
         </div>
@@ -325,6 +356,9 @@ function CinemaLightbox({ exercise, media, onClose }: CinemaLightboxProps) {
 export function ExerciseLibraryClient({
   initialExercises,
 }: ExerciseLibraryClientProps) {
+  const { locale } = useLocale();
+  const t = getExercisesMessages(locale);
+
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedMuscle, setSelectedMuscle] = useState<PrimaryMuscle | "ALL">(
     "ALL"
@@ -344,21 +378,32 @@ export function ExerciseLibraryClient({
     selectedMuscle !== "ALL" ||
     selectedEquipment !== "ALL";
 
+  const localizedExercises = useMemo(
+    () => initialExercises.map((ex) => localizeExercise(ex, locale)),
+    [initialExercises, locale]
+  );
+
   const filteredExercises = useMemo(() => {
-    const needle = normalizePolish(searchQuery.trim());
-    return initialExercises.filter((ex) => {
+    const needle = normalizeForSearch(searchQuery.trim(), locale);
+    return localizedExercises.filter((ex) => {
       if (selectedMuscle !== "ALL" && ex.primaryMuscle !== selectedMuscle) {
         return false;
       }
       if (selectedEquipment !== "ALL" && ex.equipment !== selectedEquipment) {
         return false;
       }
-      if (needle && !normalizePolish(ex.namePl).includes(needle)) {
+      if (needle && !normalizeForSearch(ex.namePl, locale).includes(needle)) {
         return false;
       }
       return true;
     });
-  }, [initialExercises, searchQuery, selectedMuscle, selectedEquipment]);
+  }, [
+    localizedExercises,
+    searchQuery,
+    selectedMuscle,
+    selectedEquipment,
+    locale,
+  ]);
 
   function handleResetFilters() {
     setSearchQuery("");
@@ -369,9 +414,9 @@ export function ExerciseLibraryClient({
   return (
     <div className="flex flex-col gap-6 pb-8">
       <EditorialHeader
-        eyebrow="Atelier Ruchu · Rysunki Modulora"
-        title="Baza ćwiczeń"
-        lead="Spokojne wskazówki techniczne, animacje wideo HD, rysunki Modulora oraz szybka zamiana sprzętu."
+        eyebrow={t.header.eyebrow}
+        title={t.header.title}
+        lead={t.header.lead}
       />
 
       {swapNote ? <StatusBanner tone="info">{swapNote}</StatusBanner> : null}
@@ -382,7 +427,7 @@ export function ExerciseLibraryClient({
             htmlFor="exercise-search"
             className="font-mono text-xs font-medium uppercase tracking-[0.1em] text-muted"
           >
-            Szukaj ćwiczenia
+            {t.search.label}
           </label>
           <div className="relative">
             <Search
@@ -392,10 +437,10 @@ export function ExerciseLibraryClient({
             <input
               id="exercise-search"
               type="search"
-              aria-label="Szukaj ćwiczenia"
+              aria-label={t.search.label}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="np. wyciskanie, przysiad, wiosłowanie..."
+              placeholder={t.search.placeholder}
               className={`min-h-11 w-full rounded-[var(--ui-radius-sm)] border border-border-subtle bg-canvas py-2.5 pr-4 pl-10 text-base text-ink placeholder:text-muted/80 ${FOCUS_RING_CLASS}`}
             />
           </div>
@@ -403,11 +448,11 @@ export function ExerciseLibraryClient({
 
         <div className="flex flex-col gap-2">
           <p className="font-mono text-xs font-medium uppercase tracking-[0.1em] text-muted">
-            Partia mięśniowa
+            {t.filters.muscleHeading}
           </p>
           <div
             role="group"
-            aria-label="Filtruj według partii mięśniowej"
+            aria-label={t.filters.muscleAriaLabel}
             className="flex flex-wrap gap-2"
           >
             <button
@@ -420,7 +465,7 @@ export function ExerciseLibraryClient({
                   : "border-hairline bg-canvas text-ink hover:border-primary"
               }`}
             >
-              Wszystkie
+              {t.filters.allMuscles}
             </button>
             {PrimaryMuscleSchema.options.map((muscle) => (
               <button
@@ -434,7 +479,7 @@ export function ExerciseLibraryClient({
                     : "border-hairline bg-canvas text-ink hover:border-primary"
                 }`}
               >
-                {PRIMARY_MUSCLE_LABELS_PL[muscle]}
+                {getPrimaryMuscleLabel(muscle, locale)}
               </button>
             ))}
           </div>
@@ -442,11 +487,11 @@ export function ExerciseLibraryClient({
 
         <div className="flex flex-col gap-2">
           <p className="font-mono text-xs font-medium uppercase tracking-[0.1em] text-muted">
-            Sprzęt
+            {t.filters.equipmentHeading}
           </p>
           <div
             role="group"
-            aria-label="Filtruj według sprzętu"
+            aria-label={t.filters.equipmentAriaLabel}
             className="flex flex-wrap gap-2"
           >
             <button
@@ -459,7 +504,7 @@ export function ExerciseLibraryClient({
                   : "border-hairline bg-canvas text-ink hover:border-terracotta"
               }`}
             >
-              Cały sprzęt
+              {t.filters.allEquipment}
             </button>
             {EquipmentTypeSchema.options.map((equip) => (
               <button
@@ -473,7 +518,7 @@ export function ExerciseLibraryClient({
                     : "border-hairline bg-canvas text-ink hover:border-terracotta"
                 }`}
               >
-                {EQUIPMENT_LABELS_PL[equip]}
+                {getEquipmentLabel(equip, locale)}
               </button>
             ))}
           </div>
@@ -481,12 +526,12 @@ export function ExerciseLibraryClient({
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3">
           <p className="tabular-nums font-mono text-xs font-medium text-muted">
-            Wyświetlono ćwiczeń: {filteredExercises.length}
+            {t.filters.countLabel(filteredExercises.length)}
           </p>
           {hasActiveFilters ? (
             <ActionButton variant="quiet" onClick={handleResetFilters}>
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Wyczyść filtry
+              {t.filters.clear}
             </ActionButton>
           ) : null}
         </div>
@@ -499,13 +544,11 @@ export function ExerciseLibraryClient({
           className="flex flex-col items-center gap-3 text-center"
         >
           <p className="font-display text-lg font-semibold text-ink">
-            Komnata czeka na dopasowanie
+            {t.empty.title}
           </p>
-          <p className="max-w-md text-sm text-muted">
-            Brak ćwiczeń spełniających wybrane kryteria. Spróbuj wyczyścić filtry.
-          </p>
+          <p className="max-w-md text-sm text-muted">{t.empty.description}</p>
           <ActionButton variant="secondary" onClick={handleResetFilters}>
-            Wyczyść filtry
+            {t.empty.clear}
           </ActionButton>
         </EditorialSurface>
       ) : (
@@ -529,6 +572,8 @@ export function ExerciseLibraryClient({
                     <AtelierMediaStage
                       exercise={ex}
                       media={atelierMedia}
+                      locale={locale}
+                      t={t}
                       onOpenLightbox={() =>
                         setLightboxExercise({ exercise: ex, media: atelierMedia })
                       }
@@ -538,6 +583,7 @@ export function ExerciseLibraryClient({
                       <ExerciseIllustration
                         svgPoseKey={ex.svgPoseKey}
                         titlePl={ex.namePl}
+                        locale={locale}
                         className="h-full max-h-36 w-full max-w-52 border-0 bg-transparent p-0"
                       />
                     </div>
@@ -546,16 +592,16 @@ export function ExerciseLibraryClient({
                   <div className="flex flex-1 flex-col gap-3 p-4">
                     <div className="flex flex-wrap gap-1.5">
                       <EditorialBadge tone="accent">
-                        {PRIMARY_MUSCLE_LABELS_PL[ex.primaryMuscle]}
+                        {getPrimaryMuscleLabel(ex.primaryMuscle, locale)}
                       </EditorialBadge>
                       <EditorialBadge tone="warm">
-                        {EQUIPMENT_LABELS_PL[ex.equipment]}
+                        {getEquipmentLabel(ex.equipment, locale)}
                       </EditorialBadge>
                       <EditorialBadge tone="neutral">
-                        {MOVEMENT_PATTERN_LABELS_PL[ex.movementPattern]}
+                        {getMovementPatternLabel(ex.movementPattern, locale)}
                       </EditorialBadge>
                       <EditorialBadge tone="neutral">
-                        {SET_TYPE_LABELS_PL[ex.setType]}
+                        {getSetTypeLabel(ex.setType, locale)}
                       </EditorialBadge>
                     </div>
 
@@ -586,7 +632,7 @@ export function ExerciseLibraryClient({
                             preload="metadata"
                             src={safeVideo}
                             data-media-source="external"
-                            aria-label={`Wideo techniki: ${ex.namePl}`}
+                            aria-label={t.media.externalVideoAria(ex.namePl)}
                             className="max-h-44 w-full rounded-[var(--ui-radius-sm)] bg-basalt"
                           />
                         ) : null}
@@ -597,7 +643,7 @@ export function ExerciseLibraryClient({
                           className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--ui-radius-sm)] border border-border-subtle bg-surface px-3 text-sm font-medium text-primary transition-colors hover:border-primary hover:bg-accent-soft ${FOCUS_RING_CLASS}`}
                         >
                           <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                          Otwórz wideo techniki
+                          {t.media.openVideo}
                         </a>
                       </div>
                     ) : null}
@@ -612,7 +658,7 @@ export function ExerciseLibraryClient({
                           className="h-4 w-4 text-primary"
                           aria-hidden="true"
                         />
-                        Podgląd zamienników
+                        {t.card.viewAlternatives}
                       </ActionButton>
                     </div>
                   </div>
@@ -626,6 +672,8 @@ export function ExerciseLibraryClient({
       <CinemaLightbox
         exercise={lightboxExercise?.exercise ?? null}
         media={lightboxExercise?.media ?? null}
+        locale={locale}
+        t={t}
         onClose={() => setLightboxExercise(null)}
       />
 
@@ -638,7 +686,7 @@ export function ExerciseLibraryClient({
           setSearchQuery(replacement.namePl);
           setSelectedMuscle("ALL");
           setSelectedEquipment("ALL");
-          setSwapNote(`Wybrano zamiennik: ${replacement.namePl}.`);
+          setSwapNote(t.swapNote(replacement.namePl));
         }}
       />
     </div>

@@ -8,11 +8,18 @@ import {
   okResponse,
   zodErrorToFieldErrors,
 } from "@/lib/api";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import {
+  readLocaleCookieFromRequest,
+  resolveRequestLocale,
+} from "@/lib/i18n/server";
 
 export async function GET(req: Request) {
+  let locale: Locale = readLocaleCookieFromRequest(req) ?? DEFAULT_LOCALE;
   try {
     const db = await ensureDbReady();
     const user = await requireSessionUser(req, db);
+    locale = await resolveRequestLocale(req, db, user.id);
     const { searchParams } = new URL(req.url);
 
     const rawValues = searchParams.getAll("exerciseIds");
@@ -27,7 +34,8 @@ export async function GET(req: Request) {
         "VALIDATION_ERROR",
         "Podaj poprawną listę identyfikatorów ćwiczeń.",
         400,
-        zodErrorToFieldErrors(parsed.error)
+        zodErrorToFieldErrors(parsed.error),
+        locale
       );
     }
 
@@ -38,6 +46,6 @@ export async function GET(req: Request) {
     );
     return okResponse({ previousByExerciseId }, 200);
   } catch (err) {
-    return handleApiError(err, { route: "/api/workouts/previous" });
+    return handleApiError(err, { route: "/api/workouts/previous", locale });
   }
 }
