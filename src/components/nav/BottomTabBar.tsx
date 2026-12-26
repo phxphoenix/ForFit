@@ -10,6 +10,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { FOCUS_RING_CLASS } from "@/components/ui/theme-constants";
+import { getCommonMessages, useLocale } from "@/lib/i18n";
 
 type BottomTabBarProps = {
   nutritionEnabled: boolean;
@@ -24,19 +25,21 @@ type NavTabItem = {
 
 export function BottomTabBar({ nutritionEnabled }: BottomTabBarProps) {
   const pathname = usePathname();
+  const { locale } = useLocale();
+  const t = getCommonMessages(locale);
 
   const tabs: NavTabItem[] = [
-    { href: "/", label: "Dziś", icon: Sun },
+    { href: "/", label: t.nav.today, icon: Sun },
     {
       href: "/trening",
-      label: "Trening",
+      label: t.nav.workout,
       icon: Dumbbell,
       matchPrefix: "/trening",
     },
-    { href: "/plan", label: "Plan", icon: CalendarDays, matchPrefix: "/plan" },
+    { href: "/plan", label: t.nav.plan, icon: CalendarDays, matchPrefix: "/plan" },
     {
       href: "/postepy",
-      label: "Postępy",
+      label: t.nav.progress,
       icon: TrendingUp,
       matchPrefix: "/postepy",
     },
@@ -45,7 +48,7 @@ export function BottomTabBar({ nutritionEnabled }: BottomTabBarProps) {
   if (nutritionEnabled) {
     tabs.push({
       href: "/zywienie",
-      label: "Żywienie",
+      label: t.nav.nutrition,
       icon: Droplets,
       matchPrefix: "/zywienie",
     });
@@ -53,7 +56,7 @@ export function BottomTabBar({ nutritionEnabled }: BottomTabBarProps) {
 
   return (
     <nav
-      aria-label="Nawigacja główna"
+      aria-label={t.nav.primaryAriaLabel}
       className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-brass bg-monolith px-1.5 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] text-monolith-fg lg:static lg:inset-auto lg:z-auto lg:w-full lg:border-t lg:border-monolith-line lg:bg-transparent lg:px-0 lg:pt-4 lg:pb-0"
     >
       <div

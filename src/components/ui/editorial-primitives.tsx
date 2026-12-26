@@ -15,6 +15,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
+import { useLocale } from "@/lib/i18n";
 import { FOCUS_RING_CLASS } from "./theme-constants";
 
 function joinClasses(...classes: Array<string | false | null | undefined>): string {
@@ -398,6 +399,7 @@ export function SheetDialog({
   children,
   className,
 }: SheetDialogProps) {
+  const { locale } = useLocale();
   const titleId = useId();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -465,7 +467,7 @@ export function SheetDialog({
             ref={closeButtonRef}
             type="button"
             onClick={onClose}
-            aria-label="Zamknij panel"
+            aria-label={locale === "en" ? "Close panel" : "Zamknij panel"}
             className={joinClasses(
               "inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border border-border-subtle bg-canvas text-muted transition-colors hover:border-primary hover:text-ink",
               FOCUS_RING_CLASS
