@@ -8,10 +8,19 @@ import {
   okResponse,
   zodErrorToFieldErrors,
 } from "@/lib/api";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n";
+import {
+  readLocaleCookieFromRequest,
+  resolveRequestLocale,
+} from "@/lib/i18n/server";
 
 export async function GET(req: Request) {
+  let locale: Locale = readLocaleCookieFromRequest(req) ?? DEFAULT_LOCALE;
   try {
-    const user = await requireSessionUser(req);
+    const db = await ensureDbReady();
+    const user = await requireSessionUser(req, db);
+    locale = await resolveRequestLocale(req, db, user.id);
+
     const { searchParams } = new URL(req.url);
 
     const rawMuscle = (
@@ -33,14 +42,14 @@ export async function GET(req: Request) {
         "VALIDATION_ERROR",
         "Nieprawidłowe parametry filtrowania ćwiczeń.",
         400,
-        zodErrorToFieldErrors(parsed.error)
+        zodErrorToFieldErrors(parsed.error),
+        locale
       );
     }
 
-    const db = await ensureDbReady();
-    const exercises = await listExercises(db, parsed.data, user.id);
+    const exercises = await listExercises(db, parsed.data, user.id, locale);
     return okResponse({ exercises }, 200);
   } catch (err) {
-    return handleApiError(err, { route: "/api/exercises" });
+    return handleApiError(err, { route: "/api/exercises", locale });
   }
 }

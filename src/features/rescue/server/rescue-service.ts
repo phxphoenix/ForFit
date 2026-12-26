@@ -16,6 +16,16 @@ import {
   zodErrorToFieldErrors,
 } from "@/lib/api";
 import { getLocalDateString } from "@/lib/dates";
+import {
+  DEFAULT_LOCALE,
+  localizeErrorMessage,
+  localizeFieldErrors,
+  type Locale,
+} from "@/lib/i18n";
+import {
+  localizeRescueRoutine,
+  localizeRescueTitle,
+} from "@/lib/i18n/catalog";
 
 function mapRoutineRow(row: typeof rescueRoutines.$inferSelect): RescueRoutineDto {
   const steps: RescueStepDto[] = Array.isArray(row.stepsJson)
@@ -40,17 +50,19 @@ function mapRoutineRow(row: typeof rescueRoutines.$inferSelect): RescueRoutineDt
 }
 
 /**
- * Lists all curated 10–15 min Polish rescue routines in deterministic order.
+ * Lists all curated 10–15 min rescue routines in deterministic order,
+ * localized by canonical slug when `locale === "en"`.
  */
 export async function listRescueRoutines(
-  db: AppDb
+  db: AppDb,
+  locale: Locale = DEFAULT_LOCALE
 ): Promise<RescueRoutineDto[]> {
   const rows = await db
     .select()
     .from(rescueRoutines)
     .orderBy(asc(rescueRoutines.durationMinutes), asc(rescueRoutines.slug));
 
-  return rows.map(mapRoutineRow);
+  return rows.map((row) => localizeRescueRoutine(mapRoutineRow(row), locale));
 }
 
 /**
@@ -63,14 +75,18 @@ export async function completeRescueSession(
   db: AppDb,
   userId: string,
   rawInput: CompleteRescueInput | unknown,
-  now: Date = new Date()
+  now: Date = new Date(),
+  locale: Locale = DEFAULT_LOCALE
 ): Promise<CompleteRescueResultDto> {
   const parsed = CompleteRescueInputSchema.safeParse(rawInput);
   if (!parsed.success) {
     throw new ValidationError(
-      parsed.error.issues[0]?.message ??
-        "Sprawdź poprawność danych sesji ratunkowej.",
-      zodErrorToFieldErrors(parsed.error)
+      localizeErrorMessage(
+        parsed.error.issues[0]?.message ??
+          "Sprawdź poprawność danych sesji ratunkowej.",
+        locale
+      ),
+      localizeFieldErrors(zodErrorToFieldErrors(parsed.error), locale)
     );
   }
 
@@ -85,7 +101,9 @@ export async function completeRescueSession(
         .limit(1);
 
       if (!routine) {
-        throw new NotFoundError("Nie znaleziono wybranej sesji ratunkowej.");
+        throw new NotFoundError(
+          localizeErrorMessage("Nie znaleziono wybranej sesji ratunkowej.", locale)
+        );
       }
 
       const [settings] = await tx
@@ -135,7 +153,7 @@ export async function completeRescueSession(
           rescueRoutineId: routine.id,
           sessionType: "RESCUE",
           status: "COMPLETED",
-          titlePl: routine.titlePl,
+          titlePl: localizeRescueTitle(routine.slug, routine.titlePl, locale),
           localDate,
           startedAt,
           completedAt,

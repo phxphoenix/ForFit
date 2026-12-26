@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { ExerciseIllustration } from "@/features/exercises/components/ExerciseIllustration";
 import {
-  RESCUE_ENERGY_LABELS_PL,
   getRescuePlayerStorageKey,
   type CompleteRescueResultDto,
   type RescueRoutineDto,
@@ -36,6 +35,12 @@ import {
   FOCUS_RING_CLASS,
   GENERATED_ASSETS,
 } from "@/components/ui/theme-constants";
+import { useLocale } from "@/lib/i18n";
+import {
+  getRescueEnergyLabel,
+  localizeRescueRoutine,
+} from "@/lib/i18n/catalog";
+import { getRescueMessages } from "@/lib/i18n/messages/rescue";
 
 type RescueClientProps = {
   userId: string;
@@ -48,15 +53,23 @@ export function RescueClient({
   routines,
   initialSlug = null,
 }: RescueClientProps) {
+  const { locale } = useLocale();
+  const t = getRescueMessages(locale);
+
+  const localizedRoutines = useMemo(
+    () => routines.map((routine) => localizeRescueRoutine(routine, locale)),
+    [routines, locale]
+  );
+
   const storageKey = useMemo(() => getRescuePlayerStorageKey(userId), [userId]);
-  const player = useRescueIntervalPlayer(routines, storageKey);
+  const player = useRescueIntervalPlayer(localizedRoutines, storageKey);
 
   const matchedInitialRoutine = useMemo(() => {
     if (!initialSlug) {
       return null;
     }
-    return routines.find((r) => r.slug === initialSlug) ?? null;
-  }, [routines, initialSlug]);
+    return localizedRoutines.find((r) => r.slug === initialSlug) ?? null;
+  }, [localizedRoutines, initialSlug]);
 
   const [selectedRoutineId, setSelectedRoutineId] = useState<string | null>(
     () => matchedInitialRoutine?.id ?? null
@@ -71,8 +84,8 @@ export function RescueClient({
     if (!selectedRoutineId) {
       return matchedInitialRoutine;
     }
-    return routines.find((r) => r.id === selectedRoutineId) ?? null;
-  }, [routines, selectedRoutineId, matchedInitialRoutine]);
+    return localizedRoutines.find((r) => r.id === selectedRoutineId) ?? null;
+  }, [localizedRoutines, selectedRoutineId, matchedInitialRoutine]);
 
   function handleStartRoutine(routine: RescueRoutineDto) {
     setErrorMessage(null);
@@ -105,11 +118,7 @@ export function RescueClient({
       const payload =
         (await response.json()) as ApiResponse<CompleteRescueResultDto>;
       if (!response.ok || !payload.ok) {
-        setErrorMessage(
-          !payload.ok
-            ? payload.message
-            : "Nie udało się zapisać sesji ratunkowej. Spróbuj ponownie."
-        );
+        setErrorMessage(!payload.ok ? payload.message : t.errors.saveFailed);
         return;
       }
 
@@ -117,9 +126,7 @@ export function RescueClient({
       setNotesPl("");
       setCompletedResult(payload.data);
     } catch {
-      setErrorMessage(
-        "Brak połączenia z serwerem. Twoja sesja pozostaje w pamięci urządzenia."
-      );
+      setErrorMessage(t.errors.networkError);
     } finally {
       setIsSubmitting(false);
     }
@@ -137,7 +144,7 @@ export function RescueClient({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={GENERATED_ASSETS.sanctuaryRescue}
-          alt="Półmroczna komnata oddechu z kobaltową ścianą, kanałem wodnym, trawertynowym blokiem i ciepłą szczeliną światła"
+          alt={t.hero.imageAlt}
           className="absolute inset-0 h-full w-full object-cover object-right"
         />
         {/* Warm amber recessed slit ambient glow */}
@@ -154,20 +161,22 @@ export function RescueClient({
           <div className="flex max-w-xl flex-col gap-2">
             <p className="inline-flex items-center gap-2 font-mono text-xs font-medium uppercase tracking-[0.12em] text-monolith-accent">
               <Wind className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Komnata Oddechu · Plan awaryjny bez presji</span>
+              <span>{t.hero.eyebrow}</span>
             </p>
             <h1 className="font-display text-[clamp(2rem,4.4vw,3.25rem)] font-bold leading-[1.04] tracking-[-0.03em] text-monolith-fg">
-              Sesje ratunkowe
+              {t.hero.title}
             </h1>
             <p className="max-w-[54ch] text-sm leading-relaxed text-monolith-muted sm:text-[0.96rem]">
-              10–15 minut spokojnego ruchu na dni z mniejszą ilością czasu lub
-              energii. Każda ukończona sesja utrzymuje Twój tygodniowy rytm.
+              {t.hero.lead}
             </p>
           </div>
           {isPlayerActive && player.routine ? (
             <p className="tabular-nums font-mono text-xs font-medium tracking-[0.06em] text-monolith-brass">
-              {player.routine.titlePl} · {player.routine.durationMinutes} min ·{" "}
-              {player.totalSteps} etapów
+              {t.hero.activeSummary(
+                player.routine.titlePl,
+                player.routine.durationMinutes,
+                player.totalSteps
+              )}
             </p>
           ) : null}
         </div>
@@ -186,7 +195,7 @@ export function RescueClient({
           className="flex flex-col gap-5"
         >
           <section
-            aria-label="Podsumowanie ukończonej sesji ratunkowej"
+            aria-label={t.completed.regionAria}
             className="flex flex-col gap-5"
           >
             <div className="flex items-start gap-3.5">
@@ -195,10 +204,10 @@ export function RescueClient({
               </div>
               <div className="flex flex-col gap-1">
                 <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-status-ok">
-                  Rytm utrzymany
+                  {t.completed.eyebrow}
                 </p>
                 <h2 className="font-display text-xl font-bold tracking-[-0.02em] text-ink">
-                  Brawo! Sesja ratunkowa zaliczona
+                  {t.completed.title}
                 </h2>
                 <p className="text-sm text-muted">
                   {completedResult.session.titlePl} ·{" "}
@@ -207,7 +216,7 @@ export function RescueClient({
                       1,
                       Math.round(completedResult.session.durationSec / 60)
                     )}{" "}
-                    min
+                    {t.completed.minutesUnit}
                   </span>
                 </p>
               </div>
@@ -216,22 +225,21 @@ export function RescueClient({
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-[var(--ui-radius-sm)] border border-hairline bg-surface-tinted p-3.5">
                 <StatFigure
-                  label="Sesje w tym tygodniu"
+                  label={t.completed.weekSessionsLabel}
                   value={completedResult.gamification.currentWeekSessions}
                 />
               </div>
               <div className="rounded-[var(--ui-radius-sm)] border border-hairline bg-surface-tinted p-3.5">
                 <StatFigure
-                  label="Seria tygodniowa"
+                  label={t.completed.streakLabel}
                   value={completedResult.gamification.weeklyStreakCount}
-                  unit="tyg."
+                  unit={t.completed.streakUnit}
                 />
               </div>
             </div>
 
             <StatusBanner tone="success">
-              Dzisiejsze przypomnienia zostały wyciszone. Dobra robota w zgodzie
-              z własnym tempem.
+              {t.completed.remindersSilenced}
             </StatusBanner>
 
             <div className="flex flex-wrap gap-3">
@@ -240,14 +248,14 @@ export function RescueClient({
                 variant="primary"
                 className="flex-1"
               >
-                Wróć na Dzisiaj
+                {t.completed.backToToday}
               </EditorialLinkButton>
               <EditorialLinkButton
                 href="/rytm"
                 variant="secondary"
                 className="flex-1"
               >
-                Zobacz Twój rytm
+                {t.completed.viewRhythm}
               </EditorialLinkButton>
             </div>
           </section>
@@ -256,7 +264,7 @@ export function RescueClient({
 
       {isPlayerActive && player.routine && player.currentStep ? (
         <section
-          aria-label={`Aktywny odtwarzacz sesji: ${player.routine.titlePl}`}
+          aria-label={t.player.regionAria(player.routine.titlePl)}
           className="flex flex-col gap-5"
         >
           {/* Calm Amber Breathing-Slit Horizon Indicator & Monumental Countdown */}
@@ -264,13 +272,13 @@ export function RescueClient({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-mono text-xs font-medium uppercase tracking-[0.1em] text-monolith-accent">
                 {player.status === "completed"
-                  ? "Wszystkie kroki zakończone"
+                  ? t.player.allStepsDone
                   : player.currentStep.kind === "REST"
-                    ? "Odpoczynek · Spokojny oddech"
-                    : "Wdech nosem · 4 s · Pauza · 2 s · Wydech · 6 s"}
+                    ? t.player.restBanner
+                    : t.player.breathCue}
               </span>
               <span className="tabular-nums font-mono text-xs font-medium text-monolith-muted">
-                Krok {player.stepIndex + 1} z {player.totalSteps}
+                {t.player.stepCounter(player.stepIndex + 1, player.totalSteps)}
               </span>
             </div>
 
@@ -298,18 +306,20 @@ export function RescueClient({
                 </p>
                 <p className="text-xs text-monolith-muted">
                   {player.status === "completed"
-                    ? "Wszystkie kroki zakończone"
+                    ? t.player.allStepsDone
                     : player.status === "paused"
-                      ? "Wstrzymano"
+                      ? t.player.paused
                       : player.wakeLockActive
-                        ? "Ekran utrzymywany aktywny"
-                        : "Timer oparty na zegarze systemowym"}
+                        ? t.player.wakeLockActive
+                        : t.player.wallClockHint}
                 </p>
               </div>
               <EditorialBadge
                 tone={player.currentStep.kind === "REST" ? "warm" : "accent"}
               >
-                {player.currentStep.kind === "REST" ? "Odpoczynek" : "Ruch"}
+                {player.currentStep.kind === "REST"
+                  ? t.player.restBadge
+                  : t.player.workBadge}
               </EditorialBadge>
             </div>
 
@@ -338,6 +348,7 @@ export function RescueClient({
                 <ExerciseIllustration
                   svgPoseKey={player.currentStep.svgPoseKey}
                   titlePl={player.currentStep.titlePl}
+                  locale={locale}
                   className="h-36 w-52"
                 />
 
@@ -360,7 +371,7 @@ export function RescueClient({
                   className="px-2.5"
                 >
                   <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">Poprzedni krok</span>
+                  <span className="truncate">{t.player.prevStep}</span>
                 </ActionButton>
 
                 {player.status === "running" ? (
@@ -370,17 +381,17 @@ export function RescueClient({
                     className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--ui-radius-sm)] border border-terracotta bg-terracotta px-3 text-sm font-semibold text-primary-fg transition-opacity hover:opacity-95 ${FOCUS_RING_CLASS}`}
                   >
                     <Pause className="h-4 w-4" aria-hidden="true" />
-                    Pauza
+                    {t.player.pause}
                   </button>
                 ) : player.status === "paused" ? (
                   <ActionButton variant="primary" onClick={player.resume}>
                     <Play className="h-4 w-4" aria-hidden="true" />
-                    Wznów
+                    {t.player.resume}
                   </ActionButton>
                 ) : (
                   <div className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--ui-radius-sm)] border border-status-ok-border bg-status-ok-bg px-3 text-sm font-semibold text-status-ok">
                     <Sparkles className="h-4 w-4" aria-hidden="true" />
-                    Gotowe
+                    {t.player.done}
                   </div>
                 )}
 
@@ -390,7 +401,7 @@ export function RescueClient({
                   disabled={player.status === "completed"}
                   className="px-2.5"
                 >
-                  <span className="truncate">Pomiń krok</span>
+                  <span className="truncate">{t.player.nextStep}</span>
                   <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                 </ActionButton>
               </div>
@@ -400,7 +411,7 @@ export function RescueClient({
                   htmlFor="rescue-notes-input"
                   className="font-mono text-xs font-medium uppercase tracking-[0.1em] text-muted"
                 >
-                  Krótka notatka (opcjonalnie)
+                  {t.player.notesLabel}
                 </label>
                 <EditorialInput
                   id="rescue-notes-input"
@@ -408,7 +419,7 @@ export function RescueClient({
                   value={notesPl}
                   onChange={(e) => setNotesPl(e.target.value)}
                   maxLength={500}
-                  placeholder="Jak się czujesz po sesji?"
+                  placeholder={t.player.notesPlaceholder}
                 />
               </div>
 
@@ -420,9 +431,7 @@ export function RescueClient({
                   className="w-full text-base"
                 >
                   <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-                  {isSubmitting
-                    ? "Zapisywanie sesji..."
-                    : "Zakończ i zalicz rytm"}
+                  {isSubmitting ? t.player.saving : t.player.completeAndCredit}
                 </ActionButton>
 
                 <ActionButton
@@ -432,7 +441,7 @@ export function RescueClient({
                   className="w-full"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
-                  Przerwij bez zapisu
+                  {t.player.discardWithoutSaving}
                 </ActionButton>
               </div>
             </EditorialSurface>
@@ -445,7 +454,7 @@ export function RescueClient({
             >
               <div className="border-b border-hairline px-5 py-3.5">
                 <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-terracotta">
-                  Przebieg sesji
+                  {t.player.sequenceEyebrow}
                 </p>
                 <h3 className="mt-0.5 font-display text-base font-semibold text-ink">
                   {player.routine.titlePl}
@@ -490,7 +499,9 @@ export function RescueClient({
                           {step.titlePl}
                         </p>
                         <p className="truncate text-xs text-muted">
-                          {step.kind === "REST" ? "Odpoczynek" : step.cuePl}
+                          {step.kind === "REST"
+                            ? t.player.restShort
+                            : step.cuePl}
                         </p>
                       </div>
                       <span className="tabular-nums font-mono text-xs font-medium text-muted">
@@ -507,7 +518,7 @@ export function RescueClient({
         <>
           {selectedRoutine ? (
             <section
-              aria-label={`Wybrana sesja: ${selectedRoutine.titlePl}`}
+              aria-label={t.catalog.selectedRegionAria(selectedRoutine.titlePl)}
             >
               <EditorialSurface
                 variant="accent"
@@ -515,10 +526,12 @@ export function RescueClient({
                 className="flex flex-col gap-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <EditorialBadge tone="accent">Polecana na teraz</EditorialBadge>
+                  <EditorialBadge tone="accent">
+                    {t.catalog.recommendedBadge}
+                  </EditorialBadge>
                   <span className="tabular-nums font-mono text-xs font-medium text-muted">
                     {selectedRoutine.durationMinutes} min ·{" "}
-                    {RESCUE_ENERGY_LABELS_PL[selectedRoutine.energyLevel]}
+                    {getRescueEnergyLabel(selectedRoutine.energyLevel, locale)}
                   </span>
                 </div>
                 <div className="flex flex-col gap-1">
@@ -531,7 +544,7 @@ export function RescueClient({
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                   <span className="tabular-nums font-mono text-xs text-muted">
-                    Kroków w sekwencji: {selectedRoutine.steps.length}
+                    {t.catalog.stepsCountLabel(selectedRoutine.steps.length)}
                   </span>
                   <ActionButton
                     variant="primary"
@@ -539,7 +552,7 @@ export function RescueClient({
                     className="w-full sm:w-auto"
                   >
                     <Play className="h-4 w-4" aria-hidden="true" />
-                    Rozpocznij sesję ratunkową
+                    {t.catalog.startRoutine}
                   </ActionButton>
                 </div>
               </EditorialSurface>
@@ -547,10 +560,10 @@ export function RescueClient({
           ) : null}
 
           <section
-            aria-label="Dostępne sesje ratunkowe"
+            aria-label={t.catalog.availableRegionAria}
             className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
           >
-            {routines.map((routine) => {
+            {localizedRoutines.map((routine) => {
               const isSelected = selectedRoutine?.id === routine.id;
               return (
                 <article key={routine.id} className="flex">
@@ -572,7 +585,7 @@ export function RescueClient({
                       <EditorialBadge
                         tone={routine.energyLevel === "LOW" ? "ok" : "warm"}
                       >
-                        {RESCUE_ENERGY_LABELS_PL[routine.energyLevel]}
+                        {getRescueEnergyLabel(routine.energyLevel, locale)}
                       </EditorialBadge>
                     </div>
 
@@ -602,8 +615,7 @@ export function RescueClient({
                         ))}
                         {routine.steps.length > 2 ? (
                           <li className="tabular-nums font-mono text-[0.72rem] text-muted">
-                            + jeszcze {routine.steps.length - 2}{" "}
-                            {routine.steps.length - 2 === 1 ? "krok" : "kroki"}
+                            {t.catalog.moreSteps(routine.steps.length - 2)}
                           </li>
                         ) : null}
                       </ul>
@@ -616,7 +628,7 @@ export function RescueClient({
                         className="w-full"
                       >
                         <Play className="h-4 w-4" aria-hidden="true" />
-                        Rozpocznij sesję ratunkową
+                        {t.catalog.startRoutine}
                       </ActionButton>
                     </div>
                   </EditorialSurface>

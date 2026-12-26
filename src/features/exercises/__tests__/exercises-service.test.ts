@@ -227,4 +227,84 @@ describe("Exercise contracts, safety & domain service (S3)", () => {
       ).rejects.toThrow(NotFoundError);
     });
   });
+
+  describe("bilingual localization (pl/en) & custom exercise preservation", () => {
+    it("localizes seeded system exercises, searches & sorts in English, and preserves custom user exercises verbatim", async () => {
+      const now = new Date().toISOString();
+      await handle.db.insert(users).values({
+        id: "user-en",
+        email: "en@forfit.pl",
+        passwordHash: "scrypt$00$00",
+        displayName: "Alex",
+        isDemo: false,
+        createdAt: now,
+      });
+
+      await handle.db.insert(exercises).values({
+        id: "custom-en-user",
+        slug: "custom-en-user",
+        namePl: "Moje własne ćwiczenie",
+        movementPattern: "CORE",
+        primaryMuscle: "CORE",
+        equipment: "BODYWEIGHT",
+        setType: "BODYWEIGHT",
+        cuesPl: ["Oddychaj spokojnie."],
+        svgPoseKey: "plank",
+        videoUrl: null,
+        isSystem: false,
+        userId: "user-en",
+      });
+
+      const allEn = await listExercises(handle.db, {}, "user-en", "en");
+      expect(allEn.length).toBe(SYSTEM_EXERCISES.length + 1);
+
+      // System exercise localized to English
+      const chestPressEn = allEn.find(
+        (e) => e.slug === "wyciskanie-maszyna-siedzac"
+      );
+      expect(chestPressEn?.namePl).toBe("Seated Chest Press Machine");
+      expect(chestPressEn?.cuesPl[0]).toContain("shoulder blades");
+
+      // Custom user exercise kept strictly verbatim
+      const custom = allEn.find((e) => e.id === "custom-en-user");
+      expect(custom?.namePl).toBe("Moje własne ćwiczenie");
+      expect(custom?.cuesPl).toEqual(["Oddychaj spokojnie."]);
+
+      // Search matches English localized name
+      const searchEn = await listExercises(
+        handle.db,
+        { q: "seated chest" },
+        "user-en",
+        "en"
+      );
+      expect(searchEn.some((e) => e.slug === "wyciskanie-maszyna-siedzac")).toBe(
+        true
+      );
+
+      // Sorted using English collation
+      const sortedNames = allEn.map((e) => e.namePl);
+      const expectedSorted = [...sortedNames].sort((a, b) =>
+        a.localeCompare(b, "en-GB")
+      );
+      expect(sortedNames).toEqual(expectedSorted);
+
+      // Quick swap alternatives localized to English
+      const swapEn = await findSwapAlternatives(
+        handle.db,
+        "ex-wyciskanie-maszyna-siedzac",
+        "user-en",
+        "en"
+      );
+      expect(swapEn.sourceExercise.namePl).toBe("Seated Chest Press Machine");
+      expect(
+        swapEn.alternatives.some((a) => a.namePl === "Flat Dumbbell Bench Press")
+      ).toBe(true);
+    });
+
+    it("throws localized NotFoundError message in English when locale is en", async () => {
+      await expect(
+        findSwapAlternatives(handle.db, "nie-istnieje", undefined, "en")
+      ).rejects.toThrow("The selected exercise was not found.");
+    });
+  });
 });

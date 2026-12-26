@@ -3,6 +3,14 @@ import type { AppDb } from "@/db";
 import { exercises } from "@/db/schema";
 import { NotFoundError } from "@/lib/api";
 import {
+  DEFAULT_LOCALE,
+  compareLocalized,
+  localizeErrorMessage,
+  toLocalizedLowerCase,
+  type Locale,
+} from "@/lib/i18n";
+import { localizeExercise } from "@/lib/i18n/catalog";
+import {
   isSafeVideoUrl,
   type ExerciseDto,
   type ExerciseFilters,
@@ -38,12 +46,15 @@ function visibilityCondition(userId?: string): SQL {
 
 /**
  * Lists system exercises (and optionally user-owned custom exercises),
- * filtered by primaryMuscle, equipment, and case-insensitive Polish `q` substring.
+ * localized by canonical slug when `locale === "en"` (preserving custom
+ * exercises verbatim), filtered by primaryMuscle, equipment, and
+ * locale-aware case-insensitive `q` substring, and sorted in active locale.
  */
 export async function listExercises(
   db: AppDb,
   filters: ExerciseFilters = {},
-  userId?: string
+  userId?: string,
+  locale: Locale = DEFAULT_LOCALE
 ): Promise<ExerciseDto[]> {
   const conditions: SQL[] = [visibilityCondition(userId)];
 
@@ -59,16 +70,20 @@ export async function listExercises(
     .from(exercises)
     .where(and(...conditions));
 
-  const queryNeedle = filters.q?.trim().toLocaleLowerCase("pl-PL") ?? "";
-  const filtered = queryNeedle
-    ? rows.filter((row) =>
-        row.namePl.toLocaleLowerCase("pl-PL").includes(queryNeedle)
-      )
-    : rows;
+  const localized = rows.map((row) =>
+    localizeExercise(toExerciseDto(row), locale)
+  );
 
-  return filtered
-    .map(toExerciseDto)
-    .sort((a, b) => a.namePl.localeCompare(b.namePl, "pl-PL"));
+  const queryNeedle = filters.q?.trim()
+    ? toLocalizedLowerCase(filters.q.trim(), locale)
+    : "";
+  const filtered = queryNeedle
+    ? localized.filter((ex) =>
+        toLocalizedLowerCase(ex.namePl, locale).includes(queryNeedle)
+      )
+    : localized;
+
+  return filtered.sort((a, b) => compareLocalized(a.namePl, b.namePl, locale));
 }
 
 /**
@@ -78,7 +93,8 @@ export async function listExercises(
 export async function findSwapAlternatives(
   db: AppDb,
   exerciseId: string,
-  userId?: string
+  userId?: string,
+  locale: Locale = DEFAULT_LOCALE
 ): Promise<ExerciseSwapResultDto> {
   const sourceRows = await db
     .select()
@@ -88,7 +104,9 @@ export async function findSwapAlternatives(
 
   const sourceRow = sourceRows[0];
   if (!sourceRow) {
-    throw new NotFoundError("Nie znaleziono wybranego ćwiczenia.");
+    throw new NotFoundError(
+      localizeErrorMessage("Nie znaleziono wybranego ćwiczenia.", locale)
+    );
   }
 
   const altRows = await db
@@ -104,15 +122,17 @@ export async function findSwapAlternatives(
       )
     );
 
-  const sourceDto = toExerciseDto(sourceRow);
-  const alternatives = altRows.map(toExerciseDto).sort((a, b) => {
-    const aSameSetType = a.setType === sourceDto.setType ? 0 : 1;
-    const bSameSetType = b.setType === sourceDto.setType ? 0 : 1;
-    if (aSameSetType !== bSameSetType) {
-      return aSameSetType - bSameSetType;
-    }
-    return a.namePl.localeCompare(b.namePl, "pl-PL");
-  });
+  const sourceDto = localizeExercise(toExerciseDto(sourceRow), locale);
+  const alternatives = altRows
+    .map((row) => localizeExercise(toExerciseDto(row), locale))
+    .sort((a, b) => {
+      const aSameSetType = a.setType === sourceDto.setType ? 0 : 1;
+      const bSameSetType = b.setType === sourceDto.setType ? 0 : 1;
+      if (aSameSetType !== bSameSetType) {
+        return aSameSetType - bSameSetType;
+      }
+      return compareLocalized(a.namePl, b.namePl, locale);
+    });
 
   return {
     sourceExercise: sourceDto,

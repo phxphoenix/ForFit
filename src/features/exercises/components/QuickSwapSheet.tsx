@@ -11,12 +11,15 @@ import {
   FOCUS_RING_CLASS,
   resolveExerciseMedia,
 } from "@/components/ui/theme-constants";
-import {
-  EQUIPMENT_LABELS_PL,
-  PRIMARY_MUSCLE_LABELS_PL,
-  type ExerciseDto,
-} from "@/features/exercises/contracts";
+import type { ExerciseDto } from "@/features/exercises/contracts";
 import { ExerciseIllustration } from "@/features/exercises/components/ExerciseIllustration";
+import { useLocale } from "@/lib/i18n";
+import {
+  getEquipmentLabel,
+  getPrimaryMuscleLabel,
+  localizeExercise,
+} from "@/lib/i18n/catalog";
+import { getExercisesMessages } from "@/lib/i18n/messages/exercises";
 
 export type QuickSwapSheetProps = {
   exerciseId: string;
@@ -48,6 +51,9 @@ export function QuickSwapSheet({
   onClose,
   onSelect,
 }: QuickSwapSheetProps) {
+  const { locale } = useLocale();
+  const t = getExercisesMessages(locale).quickSwap;
+
   const [retryToken, setRetryToken] = useState(0);
   const [fetchState, setFetchState] = useState<{
     key: string | null;
@@ -78,9 +84,7 @@ export function QuickSwapSheet({
         const body = (await res.json()) as SwapApiResponse;
         if (!res.ok || !body.ok) {
           const failureMsg =
-            !body.ok && body.message
-              ? body.message
-              : "Nie udało się pobrać zamienników.";
+            !body.ok && body.message ? body.message : t.fetchFailed;
           throw new Error(failureMsg);
         }
         setFetchState({
@@ -96,24 +100,25 @@ export function QuickSwapSheet({
         }
         setFetchState({
           key: requestKey,
-          errorMsg:
-            err instanceof Error
-              ? err.message
-              : "Wystąpił problem z połączeniem.",
+          errorMsg: err instanceof Error ? err.message : t.connectionError,
           sourceExercise: null,
           alternatives: [],
         });
       });
 
     return () => controller.abort();
-  }, [requestKey, exerciseId]);
+  }, [requestKey, exerciseId, t.connectionError, t.fetchFailed]);
 
   const loading = requestKey !== null && fetchState.key !== requestKey;
   const errorMsg = fetchState.key === requestKey ? fetchState.errorMsg : null;
   const sourceExercise =
-    fetchState.key === requestKey ? fetchState.sourceExercise : null;
+    fetchState.key === requestKey && fetchState.sourceExercise
+      ? localizeExercise(fetchState.sourceExercise, locale)
+      : null;
   const alternatives =
-    fetchState.key === requestKey ? fetchState.alternatives : [];
+    fetchState.key === requestKey
+      ? fetchState.alternatives.map((alt) => localizeExercise(alt, locale))
+      : [];
 
   useEffect(() => {
     if (!open) return;
@@ -148,21 +153,21 @@ export function QuickSwapSheet({
         <div className="mb-4 flex items-start justify-between gap-3 border-b border-hairline pb-3.5">
           <div className="min-w-0">
             <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-terracotta">
-              Szybka zamiana
+              {t.eyebrow}
             </p>
             <h2
               id="quick-swap-title"
               className="mt-0.5 font-display text-xl font-bold tracking-[-0.02em] text-ink"
             >
-              Maszyna zajęta? Wybierz zamiennik
+              {t.title}
             </h2>
             {sourceExercise ? (
               <p className="mt-1 text-sm text-muted">
-                Zamiast:{" "}
+                {t.insteadOf}{" "}
                 <span className="font-semibold text-ink">
                   {sourceExercise.namePl}
                 </span>{" "}
-                ({EQUIPMENT_LABELS_PL[sourceExercise.equipment]})
+                ({getEquipmentLabel(sourceExercise.equipment, locale)})
               </p>
             ) : null}
           </div>
@@ -170,7 +175,7 @@ export function QuickSwapSheet({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Zamknij okno zamiany ćwiczenia"
+            aria-label={t.closeAria}
             className={`inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border border-border-subtle bg-canvas text-muted transition-colors hover:border-primary hover:text-ink ${FOCUS_RING_CLASS}`}
           >
             <X className="h-5 w-5" aria-hidden="true" />
@@ -179,7 +184,7 @@ export function QuickSwapSheet({
 
         {loading ? (
           <div className="rounded-[var(--ui-radius-sm)] border border-hairline bg-subtle px-4 py-8 text-center font-mono text-xs uppercase tracking-[0.08em] text-muted">
-            Szukam pasujących zamienników...
+            {t.loading}
           </div>
         ) : errorMsg ? (
           <StatusBanner tone="danger" className="flex-col items-center text-center">
@@ -188,12 +193,12 @@ export function QuickSwapSheet({
               variant="primary"
               onClick={() => setRetryToken((v) => v + 1)}
             >
-              Spróbuj ponownie
+              {t.retry}
             </ActionButton>
           </StatusBanner>
         ) : alternatives.length === 0 ? (
           <div className="rounded-[var(--ui-radius-sm)] border border-hairline bg-subtle px-4 py-6 text-center text-sm text-muted">
-            Brak dostępnych zamienników na innym sprzęcie dla tego wzorca ruchu.
+            {t.empty}
           </div>
         ) : (
           <ul className="flex max-h-[60dvh] flex-col gap-2.5 overflow-y-auto pr-0.5">
@@ -215,6 +220,7 @@ export function QuickSwapSheet({
                         aria-hidden="true"
                         className="h-14 w-20 shrink-0 overflow-hidden rounded-[2px] border border-brass/70 bg-basalt"
                       >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={media.posterSrc}
                           alt=""
@@ -225,6 +231,7 @@ export function QuickSwapSheet({
                       <ExerciseIllustration
                         svgPoseKey={alt.svgPoseKey}
                         titlePl={alt.namePl}
+                        locale={locale}
                         className="h-14 w-20 shrink-0 rounded-[2px] border border-hairline bg-subtle p-1"
                       />
                     )}
@@ -234,10 +241,10 @@ export function QuickSwapSheet({
                       </p>
                       <div className="mt-1 flex flex-wrap gap-1.5">
                         <EditorialBadge tone="accent">
-                          {EQUIPMENT_LABELS_PL[alt.equipment]}
+                          {getEquipmentLabel(alt.equipment, locale)}
                         </EditorialBadge>
                         <EditorialBadge tone="neutral">
-                          {PRIMARY_MUSCLE_LABELS_PL[alt.primaryMuscle]}
+                          {getPrimaryMuscleLabel(alt.primaryMuscle, locale)}
                         </EditorialBadge>
                       </div>
                     </div>
@@ -246,7 +253,7 @@ export function QuickSwapSheet({
                         className="h-3.5 w-3.5"
                         aria-hidden="true"
                       />
-                      Zamień
+                      {t.swapAction}
                     </span>
                   </button>
                 </li>

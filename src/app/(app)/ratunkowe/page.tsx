@@ -4,12 +4,26 @@ import { ensureDbReady } from "@/db";
 import { getSessionUser } from "@/features/auth/server/session";
 import { RescueClient } from "@/features/rescue/components/RescueClient";
 import { listRescueRoutines } from "@/features/rescue/server/rescue-service";
+import { getUserSettings } from "@/features/settings/server/settings-service";
+import type { Locale } from "@/lib/i18n";
+import { getRescueMessages } from "@/lib/i18n/messages/rescue";
+import { resolveServerLocale } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Komnata Oddechu — Sesje ratunkowe | ForFit",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const user = await getSessionUser();
+  let userLocale: Locale | null = null;
+  if (user) {
+    const db = await ensureDbReady();
+    const settings = await getUserSettings(db, user.id);
+    userLocale = settings.locale;
+  }
+  const locale = await resolveServerLocale(userLocale);
+  return {
+    title: getRescueMessages(locale).meta.title,
+  };
+}
 
 type RatunkowePageProps = {
   searchParams?: Promise<{ slug?: string }>;
@@ -27,7 +41,9 @@ export default async function RatunkowePage({
   const initialSlug = resolvedParams.slug?.trim() || null;
 
   const db = await ensureDbReady();
-  const routines = await listRescueRoutines(db);
+  const settings = await getUserSettings(db, user.id);
+  const locale = await resolveServerLocale(settings.locale);
+  const routines = await listRescueRoutines(db, locale);
 
   return (
     <RescueClient

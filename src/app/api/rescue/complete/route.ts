@@ -4,24 +4,37 @@ import { requireSessionUser } from "@/features/auth/server/session";
 import { CompleteRescueInputSchema } from "@/features/rescue/contracts";
 import { completeRescueSession } from "@/features/rescue/server/rescue-service";
 import { handleApiError, okResponse, readJsonBody } from "@/lib/api";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n";
+import {
+  readLocaleCookieFromRequest,
+  resolveRequestLocale,
+} from "@/lib/i18n/server";
 import { logger } from "@/lib/logger";
 
 export async function POST(req: Request) {
   const startedMs = Date.now();
   const requestId = crypto.randomUUID();
   let userId: string | null = null;
+  let locale: Locale = readLocaleCookieFromRequest(req) ?? DEFAULT_LOCALE;
 
   try {
     const db = await ensureDbReady();
     const user = await requireSessionUser(req, db);
     userId = user.id;
+    locale = await resolveRequestLocale(req, db, user.id);
 
-    const body = await readJsonBody(req, CompleteRescueInputSchema);
+    const body = await readJsonBody(req, CompleteRescueInputSchema, locale);
     if (!body.ok) {
       return body.response;
     }
 
-    const result = await completeRescueSession(db, user.id, body.data);
+    const result = await completeRescueSession(
+      db,
+      user.id,
+      body.data,
+      undefined,
+      locale
+    );
     logger.info("rescue_session_completed", {
       requestId,
       route: "/api/rescue/complete",
@@ -35,6 +48,7 @@ export async function POST(req: Request) {
       route: "/api/rescue/complete",
       requestId,
       userId,
+      locale,
     });
   }
 }
