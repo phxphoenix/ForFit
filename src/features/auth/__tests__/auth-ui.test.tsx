@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AuthFormCard } from "@/features/auth/components/AuthFormCard";
+import { LocaleProvider } from "@/lib/i18n";
 
 const pushMock = vi.fn();
 const refreshMock = vi.fn();
@@ -20,6 +21,7 @@ describe("AuthFormCard UI", () => {
     vi.restoreAllMocks();
     pushMock.mockReset();
     refreshMock.mockReset();
+    document.documentElement.lang = "";
   });
 
   it("renders Forma i Światło split layout, Polish login controls, >=16px inputs, >=44px targets, and 1-tap Demo button", async () => {
@@ -149,6 +151,117 @@ describe("AuthFormCard UI", () => {
     );
     expect(
       screen.getByText("Hasło musi mieć co najmniej 8 znaków.")
+    ).toBeInTheDocument();
+  });
+
+  it("switches /login copy between PL and EN via discreet PL/EN toggle calling POST /api/locale", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ok: true, data: { locale: "en" } }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <LocaleProvider initialLocale="pl">
+        <AuthFormCard mode="login" />
+      </LocaleProvider>
+    );
+
+    const plBtn = screen.getByRole("button", { name: "PL" });
+    const enBtn = screen.getByRole("button", { name: "EN" });
+
+    expect(plBtn).toHaveAttribute("aria-pressed", "true");
+    expect(enBtn).toHaveAttribute("aria-pressed", "false");
+    expect(enBtn.className).toContain("min-h-11");
+    expect(enBtn.className).toContain("min-w-11");
+    expect(enBtn.className).toContain("focus-visible:outline");
+
+    await user.click(enBtn);
+
+    expect(document.documentElement.lang).toBe("en");
+    expect(enBtn).toHaveAttribute("aria-pressed", "true");
+    expect(plBtn).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.getByRole("heading", { name: "Step into your rhythm" })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Email address")).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Try Demo account/i })
+    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith("/api/locale", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ locale: "en" }),
+      });
+      expect(refreshMock).toHaveBeenCalled();
+    });
+
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ ok: true, data: { locale: "pl" } }),
+    });
+
+    await user.click(plBtn);
+
+    expect(document.documentElement.lang).toBe("pl");
+    expect(
+      screen.getByRole("heading", { name: "Wejdź do swojego rytmu" })
+    ).toBeInTheDocument();
+  });
+
+  it("rolls back locale and shows alert if POST /api/locale fails", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({
+        ok: false,
+        code: "INTERNAL_ERROR",
+        message: "Nie udało się zapisać języka.",
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <LocaleProvider initialLocale="pl">
+        <AuthFormCard mode="register" />
+      </LocaleProvider>
+    );
+
+    await user.click(screen.getByRole("button", { name: "EN" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Nie udało się zapisać języka."
+    );
+    expect(document.documentElement.lang).toBe("pl");
+    expect(screen.getByRole("button", { name: "PL" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(
+      screen.getByRole("heading", { name: "Rozpocznij swój rytm" })
+    ).toBeInTheDocument();
+  });
+
+  it("renders /register completely in English when initialLocale is en", () => {
+    render(
+      <LocaleProvider initialLocale="en">
+        <AuthFormCard mode="register" />
+      </LocaleProvider>
+    );
+
+    expect(
+      screen.getByRole("heading", { name: "Begin your rhythm" })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Name or nickname")).toBeInTheDocument();
+    expect(screen.getByLabelText("Email address")).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Create account" })
     ).toBeInTheDocument();
   });
 });
