@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import type { z } from "zod";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import {
+  localizeErrorMessage,
+  localizeFieldErrors,
+} from "@/lib/i18n/messages/errors";
 import { logger } from "@/lib/logger";
 
 export type ApiSuccess<T> = {
@@ -88,11 +93,14 @@ export function errorResponse(
   code: ApiErrorCode,
   message: string,
   status: number,
-  fieldErrors?: Record<string, string[]>
+  fieldErrors?: Record<string, string[]>,
+  locale: Locale = DEFAULT_LOCALE
 ): NextResponse<ApiFailure> {
-  const body: ApiFailure = fieldErrors
-    ? { ok: false, code, message, fieldErrors }
-    : { ok: false, code, message };
+  const localizedMessage = localizeErrorMessage(message, locale);
+  const localizedFields = localizeFieldErrors(fieldErrors, locale);
+  const body: ApiFailure = localizedFields
+    ? { ok: false, code, message: localizedMessage, fieldErrors: localizedFields }
+    : { ok: false, code, message: localizedMessage };
   return NextResponse.json(body, { status });
 }
 
@@ -109,7 +117,8 @@ export function zodErrorToFieldErrors(error: z.ZodError): Record<string, string[
 
 export async function readJsonBody<T>(
   req: Request,
-  schema: z.ZodType<T>
+  schema: z.ZodType<T>,
+  locale: Locale = DEFAULT_LOCALE
 ): Promise<
   | { ok: true; data: T }
   | { ok: false; response: NextResponse<ApiFailure> }
@@ -123,7 +132,9 @@ export async function readJsonBody<T>(
       response: errorResponse(
         "VALIDATION_ERROR",
         "Nieprawidłowy format danych JSON.",
-        400
+        400,
+        undefined,
+        locale
       ),
     };
   }
@@ -136,7 +147,8 @@ export async function readJsonBody<T>(
         "VALIDATION_ERROR",
         "Sprawdź poprawność wprowadzonych danych.",
         400,
-        zodErrorToFieldErrors(parsed.error)
+        zodErrorToFieldErrors(parsed.error),
+        locale
       ),
     };
   }
@@ -146,10 +158,16 @@ export async function readJsonBody<T>(
 
 export function handleApiError(
   err: unknown,
-  context: { route: string; requestId?: string; userId?: string | null }
+  context: {
+    route: string;
+    requestId?: string;
+    userId?: string | null;
+    locale?: Locale;
+  }
 ): NextResponse<ApiFailure> {
+  const locale = context.locale ?? DEFAULT_LOCALE;
   if (err instanceof AppHttpError) {
-    return errorResponse(err.code, err.message, err.status, err.fieldErrors);
+    return errorResponse(err.code, err.message, err.status, err.fieldErrors, locale);
   }
 
   logger.error("api_unhandled_error", {
@@ -164,6 +182,8 @@ export function handleApiError(
   return errorResponse(
     "INTERNAL_ERROR",
     "Wystąpił nieoczekiwany błąd serwera. Spróbuj ponownie za chwilę.",
-    500
+    500,
+    undefined,
+    locale
   );
 }

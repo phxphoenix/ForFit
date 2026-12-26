@@ -18,6 +18,7 @@ vi.mock("next/navigation", () => ({
 const BASE_SETTINGS: UserSettingsDto = {
   userId: "user-1",
   theme: "light",
+  locale: "pl",
   targetSessionsPerWeek: 3,
   nutritionEnabled: true,
   waterGoalMl: 2000,
