@@ -13,8 +13,6 @@ import {
 } from "@/db/schema";
 import { awardBadgeBySlug } from "@/features/gamification/server/gamification-service";
 import {
-  DAY_NAMES_PL,
-  DAY_SHORT_LABELS_PL,
   type RescheduleInput,
   type RescheduleResultDto,
   type ScheduleEntryDto,
@@ -25,6 +23,8 @@ import {
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/api";
 import { getDayOfWeekMonZero } from "@/lib/dates";
 import { getEnv, getPushConfig } from "@/lib/env";
+import { parseLocale } from "@/lib/i18n/config";
+import { getDayName, getDayShortLabel } from "@/lib/i18n/catalog/labels";
 
 type DbExecutor = AppDb | BaseSQLiteDatabase<"async", ResultSet, typeof schema>;
 
@@ -104,6 +104,7 @@ async function readWeeklyScheduleSnapshot(
       .orderBy(asc(workoutTemplates.namePl)),
     db
       .select({
+        locale: userSettings.locale,
         targetSessionsPerWeek: userSettings.targetSessionsPerWeek,
         remindersEnabled: userSettings.remindersEnabled,
         quietHoursStart: userSettings.quietHoursStart,
@@ -121,13 +122,14 @@ async function readWeeklyScheduleSnapshot(
 
   const templateMap = new Map(templateRows.map((tpl) => [tpl.id, tpl.namePl]));
   const settingsRow = settingsRows[0];
+  const locale = parseLocale(settingsRow?.locale);
   const timezone = settingsRow?.timezone ?? "Europe/Warsaw";
 
   const entries: ScheduleEntryDto[] = entryRows.map((row) => ({
     id: row.id,
     dayOfWeek: row.dayOfWeek,
-    dayLabelPl: DAY_NAMES_PL[row.dayOfWeek] ?? "",
-    shortLabelPl: DAY_SHORT_LABELS_PL[row.dayOfWeek] ?? "",
+    dayLabelPl: getDayName(row.dayOfWeek, locale),
+    shortLabelPl: getDayShortLabel(row.dayOfWeek, locale),
     dayType: row.dayType,
     templateId: row.templateId,
     templateNamePl: row.templateId ? (templateMap.get(row.templateId) ?? null) : null,

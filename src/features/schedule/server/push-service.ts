@@ -27,6 +27,8 @@ import {
   isWithinQuietHours,
 } from "@/lib/dates";
 import { getCronSecret, getPushConfig } from "@/lib/env";
+import { parseLocale, type Locale } from "@/lib/i18n/config";
+import { getScheduleMessages } from "@/lib/i18n/messages/schedule";
 import { logger } from "@/lib/logger";
 
 export type PushEligibilityReason =
@@ -320,7 +322,7 @@ function extractPushErrorStatus(err: unknown): number | null {
 /**
  * Evaluates all stored push subscriptions against user timezones, quiet hours,
  * scheduled training days, and same-day workout/rescue completions, then dispatches
- * calm Polish reminders outside any SQLite transaction and removes 404/410 stale rows.
+ * calm localized reminders outside any SQLite transaction and removes 404/410 stale rows.
  */
 export async function dispatchScheduledReminders(
   db: AppDb,
@@ -389,6 +391,7 @@ export async function dispatchScheduledReminders(
   type PendingDelivery = {
     sub: typeof pushSubscriptions.$inferSelect;
     localDate: string;
+    locale: Locale;
     payloadJson: string;
   };
 
@@ -397,6 +400,7 @@ export async function dispatchScheduledReminders(
 
   for (const sub of allSubscriptions) {
     const settings = settingsByUser.get(sub.userId);
+    const userLocale = parseLocale(settings?.locale);
     const timezone = settings?.timezone ?? "Europe/Warsaw";
     const localDate = getLocalDateString(now, timezone);
     const localTimeHHmm = getLocalTimeString(now, timezone);
@@ -424,9 +428,10 @@ export async function dispatchScheduledReminders(
       continue;
     }
 
+    const reminderCopy = getScheduleMessages(userLocale).notifications.reminder;
     const payload: PushNotificationPayload = {
-      title: "ForFit — spokojny przypominacz",
-      body: "Dziś masz zaplanowany trening. Krótka sesja w Twoim tempie też świetnie się liczy.",
+      title: reminderCopy.title,
+      body: reminderCopy.body,
       url: "/trening",
       tag: `forfit-reminder-${localDate}`,
     };
@@ -434,6 +439,7 @@ export async function dispatchScheduledReminders(
     pending.push({
       sub,
       localDate,
+      locale: userLocale,
       payloadJson: JSON.stringify(payload),
     });
   }
@@ -466,6 +472,7 @@ export async function dispatchScheduledReminders(
         logger.warn("web_push_delivery_failed", {
           route: "/api/push/dispatch",
           userId: item.sub.userId,
+          locale: item.locale,
           status: status ?? 500,
           message: err instanceof Error ? err.message : "Push delivery error",
         });
@@ -513,7 +520,7 @@ export async function dispatchScheduledReminders(
 }
 
 /**
- * Sends a calm Polish test Web Push notification to all active subscriptions
+ * Sends a calm localized test Web Push notification to all active subscriptions
  * belonging to `userId` outside any SQLite transaction.
  */
 export async function sendTestPushNotification(
@@ -521,10 +528,17 @@ export async function sendTestPushNotification(
   userId: string,
   sender?: PushSender
 ): Promise<{ sent: number; removedStale: number; failed: number }> {
-  const subs = await db
-    .select()
-    .from(pushSubscriptions)
-    .where(eq(pushSubscriptions.userId, userId));
+  const [subs, settingsRows] = await Promise.all([
+    db
+      .select()
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.userId, userId)),
+    db
+      .select({ locale: userSettings.locale })
+      .from(userSettings)
+      .where(eq(userSettings.userId, userId))
+      .limit(1),
+  ]);
 
   if (subs.length === 0) {
     throw new NotFoundError(
@@ -539,9 +553,11 @@ export async function sendTestPushNotification(
     );
   }
 
+  const userLocale = parseLocale(settingsRows[0]?.locale);
+  const testCopy = getScheduleMessages(userLocale).notifications.test;
   const payloadJson = JSON.stringify({
-    title: "ForFit — spokojny przypominacz",
-    body: "Powiadomienia działają prawidłowo. Będziemy przypominać wyłącznie w dni treningowe.",
+    title: testCopy.title,
+    body: testCopy.body,
     url: "/trening",
     tag: "forfit-test-reminder",
   } satisfies PushNotificationPayload);
@@ -569,6 +585,7 @@ export async function sendTestPushNotification(
         logger.warn("web_push_test_failed", {
           route: "/api/push/test",
           userId,
+          locale: userLocale,
           status: status ?? 500,
           message: err instanceof Error ? err.message : "Test push error",
         });
