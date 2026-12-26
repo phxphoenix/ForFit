@@ -14,6 +14,9 @@ import {
   zodErrorToFieldErrors,
 } from "@/lib/api";
 import { BodyMetricInputSchema, type BodyMetricInput } from "@/lib/contracts";
+import { localizeExerciseName } from "@/lib/i18n/catalog/exercises";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { compareLocalized } from "@/lib/i18n/format";
 import type {
   BodyMetricDto,
   BodyMetricField,
@@ -45,7 +48,8 @@ function roundOne(val: number): number {
 export async function getExerciseProgress(
   db: AppDb,
   userId: string,
-  exerciseId?: string
+  exerciseId?: string,
+  locale: Locale = DEFAULT_LOCALE
 ): Promise<ExerciseProgressDto> {
   const [visibleExercises, completedSetRefs] = await Promise.all([
     db
@@ -53,6 +57,7 @@ export async function getExerciseProgress(
         id: exercises.id,
         slug: exercises.slug,
         namePl: exercises.namePl,
+        isSystem: exercises.isSystem,
         movementPattern: exercises.movementPattern,
         primaryMuscle: exercises.primaryMuscle,
         equipment: exercises.equipment,
@@ -83,7 +88,13 @@ export async function getExerciseProgress(
 
   const exerciseOptions: ProgressExerciseOptionDto[] = visibleExercises
     .map((ex) => ({
-      ...ex,
+      id: ex.id,
+      slug: ex.slug,
+      namePl: localizeExerciseName(ex.slug, ex.namePl, ex.isSystem, locale),
+      movementPattern: ex.movementPattern,
+      primaryMuscle: ex.primaryMuscle,
+      equipment: ex.equipment,
+      setType: ex.setType,
       sessionCount: sessionsByExercise.get(ex.id)?.size ?? 0,
     }))
     .sort((a, b) => {
@@ -92,7 +103,7 @@ export async function getExerciseProgress(
       if (a.sessionCount !== b.sessionCount) {
         return b.sessionCount - a.sessionCount;
       }
-      return a.namePl.localeCompare(b.namePl, "pl");
+      return compareLocalized(a.namePl, b.namePl, locale);
     });
 
   let selectedExercise: ProgressExerciseOptionDto | null = null;

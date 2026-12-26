@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NutritionClient } from "@/features/nutrition/components/NutritionClient";
 import type { DailyNutritionSummaryDto } from "@/features/nutrition/contracts";
+import { LocaleProvider } from "@/lib/i18n/client";
 
 const BASE_SUMMARY: DailyNutritionSummaryDto = {
   logDate: "2026-12-04",
@@ -311,5 +312,91 @@ describe("NutritionClient UI (/zywienie)", () => {
       name: /Cofnij ostatni wpis żywieniowy/i,
     });
     expect((undoMacroBtn as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("renders English Scarpa cistern, protein channel, pluralization, macro form, and disabled state under LocaleProvider('en') while preserving user notes", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        ok: true,
+        data: {
+          ...BASE_SUMMARY,
+          totals: {
+            ...BASE_SUMMARY.totals,
+            waterMl: 750,
+          },
+          hydrationEntries: [
+            {
+              id: "h-2",
+              logDate: "2026-12-04",
+              waterMl: 250,
+              createdAt: "2026-12-04T10:00:00.000Z",
+            },
+            ...BASE_SUMMARY.hydrationEntries,
+          ],
+        },
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { unmount } = render(
+      <LocaleProvider initialLocale="en">
+        <NutritionClient initialSummary={BASE_SUMMARY} />
+      </LocaleProvider>
+    );
+
+    expect(
+      screen.getByRole("heading", { name: "Nutrition & hydration" })
+    ).toBeTruthy();
+    expect(screen.getByText("Carlo Scarpa Cistern")).toBeTruthy();
+    expect(screen.getByText("Travertine Channel")).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: "Hydration progress" })).toBeTruthy();
+    expect(
+      screen.getByRole("progressbar", { name: "Daily protein goal progress" })
+    ).toBeTruthy();
+
+    // Singular English pluralization
+    expect(screen.getAllByText("1 entry")).toHaveLength(2);
+
+    // User-authored note stays untouched verbatim
+    expect(screen.getByText("Owsianka z jogurtem")).toBeTruthy();
+    expect(screen.getByText(/P 34 g · C 52 g · F 18 g/)).toBeTruthy();
+
+    // English validation error on empty macro form
+    await user.click(screen.getByRole("button", { name: "Save entry" }));
+    expect(screen.getByRole("alert").textContent).toMatch(
+      /Enter at least one calorie or macronutrient value/i
+    );
+
+    // Quick-add button & pluralization update to "2 entries"
+    const btn250 = screen.getByRole("button", { name: "+250 ml" });
+    expect(btn250.className).toContain("min-h-11");
+    await user.click(btn250);
+
+    await waitFor(() => {
+      expect(screen.getByText("2 entries")).toBeTruthy();
+      expect(screen.getByRole("status").textContent).toMatch(
+        /Added \+250 ml of water/i
+      );
+    });
+
+    // Disabled state rendered in English
+    unmount();
+    render(
+      <LocaleProvider initialLocale="en">
+        <NutritionClient
+          initialSummary={{ ...BASE_SUMMARY, nutritionEnabled: false }}
+        />
+      </LocaleProvider>
+    );
+    expect(
+      screen.getByText(
+        /Nutrition and hydration tracking is turned off in Settings/i
+      )
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Go to Settings" }).getAttribute("href")
+    ).toBe("/ustawienia");
   });
 });

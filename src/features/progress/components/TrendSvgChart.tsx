@@ -2,6 +2,8 @@
 
 import { useId, useState } from "react";
 import { FOCUS_RING_CLASS } from "@/components/ui/theme-constants";
+import { useLocale } from "@/lib/i18n/client";
+import { getProgressMessages } from "@/lib/i18n/messages/progress";
 
 export type TrendChartPoint = {
   id: string;
@@ -67,6 +69,8 @@ export function TrendSvgChart({
 }: TrendSvgChartProps) {
   const gradientId = useId();
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const { locale } = useLocale();
+  const t = getProgressMessages(locale);
 
   if (points.length === 0) {
     return (
@@ -191,13 +195,13 @@ export function TrendSvgChart({
           ) : null}
           {activePoint.secondaryValue != null ? (
             <span className="font-mono text-xs text-muted tabular-nums">
-              · {secondarySeriesLabelPl ?? "Pomiar"}:{" "}
+              · {secondarySeriesLabelPl ?? t.chart.defaultSecondaryLabel}:{" "}
               {formatValue(activePoint.secondaryValue)} {unit}
             </span>
           ) : null}
         </div>
         <span className="font-mono text-[11px] text-muted">
-          Wybierz datę poniżej lub punkt na krzywej
+          {t.chart.inspectHint}
         </span>
       </div>
 
@@ -396,7 +400,7 @@ export function TrendSvgChart({
       {/* Accessible >=44px point selector buttons for mobile & keyboard */}
       <div
         role="group"
-        aria-label="Wybór punktu na wykresie"
+        aria-label={t.chart.pointSelectorAriaLabel}
         className="flex flex-wrap gap-2"
       >
         {primaryCoords.map((c) => {
@@ -445,12 +449,12 @@ export function TrendSvgChart({
                 className="inline-block w-4 border-t-2 border-dashed border-viz-5"
                 aria-hidden="true"
               />
-              Poziom PR
+              {t.chart.prLevel}
             </span>
           ) : null}
         </div>
         <span className="tabular-nums">
-          Punkty: {points.length}
+          {t.chart.pointsCount(points.length)}
         </span>
       </div>
     </div>
