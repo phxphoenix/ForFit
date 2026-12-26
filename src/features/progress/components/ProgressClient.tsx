@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/editorial-primitives";
 import { FOCUS_RING_CLASS } from "@/components/ui/theme-constants";
 import {
-  BODY_METRIC_LABELS_PL,
   BodyMetricInputSchema,
   type BodyMetricField,
   type BodyMetricsSummaryDto,
@@ -24,6 +23,15 @@ import {
   TrendSvgChart,
   type TrendChartPoint,
 } from "@/features/progress/components/TrendSvgChart";
+import { getBodyMetricLabel } from "@/lib/i18n/catalog/labels";
+import { useLocale } from "@/lib/i18n/client";
+import type { Locale } from "@/lib/i18n/config";
+import { formatIsoDate } from "@/lib/i18n/format";
+import { localizeErrorMessage } from "@/lib/i18n/messages/errors";
+import {
+  getProgressMessages,
+  type ProgressMessages,
+} from "@/lib/i18n/messages/progress";
 
 type ProgressClientProps = {
   initialProgress: ExerciseProgressDto;
@@ -39,24 +47,56 @@ type ExerciseChartMetricKey =
   | "totalDurationSec"
   | "totalDistanceMeters";
 
-const EXERCISE_METRIC_OPTIONS: Record<
+function getExerciseMetricOptions(
+  t: ProgressMessages
+): Record<
   "STRENGTH" | "BODYWEIGHT" | "TIMED" | "CARDIO",
-  Array<{ key: ExerciseChartMetricKey; labelPl: string; unit: string }>
+  Array<{ key: ExerciseChartMetricKey; label: string; unit: string }>
+> {
+  return {
+    STRENGTH: [
+      { key: "bestE1Rm", label: t.exercises.metrics.bestE1Rm, unit: t.exercises.units.kg },
+      { key: "maxWeightKg", label: t.exercises.metrics.maxWeightKg, unit: t.exercises.units.kg },
+      { key: "totalVolumeKg", label: t.exercises.metrics.totalVolumeKg, unit: t.exercises.units.kg },
+    ],
+    BODYWEIGHT: [
+      { key: "totalReps", label: t.exercises.metrics.totalReps, unit: t.exercises.units.reps },
+      {
+        key: "totalVolumeKg",
+        label: t.exercises.metrics.totalVolumeKgWeighted,
+        unit: t.exercises.units.kg,
+      },
+    ],
+    TIMED: [
+      {
+        key: "totalDurationSec",
+        label: t.exercises.metrics.totalDurationSec,
+        unit: t.exercises.units.s,
+      },
+    ],
+    CARDIO: [
+      {
+        key: "totalDistanceMeters",
+        label: t.exercises.metrics.totalDistanceMeters,
+        unit: t.exercises.units.m,
+      },
+      {
+        key: "totalDurationSec",
+        label: t.exercises.metrics.cardioDurationSec,
+        unit: t.exercises.units.s,
+      },
+    ],
+  };
+}
+
+const DEFAULT_METRIC_KEY: Record<
+  "STRENGTH" | "BODYWEIGHT" | "TIMED" | "CARDIO",
+  ExerciseChartMetricKey
 > = {
-  STRENGTH: [
-    { key: "bestE1Rm", labelPl: "Szac. 1RM (e1RM)", unit: "kg" },
-    { key: "maxWeightKg", labelPl: "Maks. ciężar", unit: "kg" },
-    { key: "totalVolumeKg", labelPl: "Objętość", unit: "kg" },
-  ],
-  BODYWEIGHT: [
-    { key: "totalReps", labelPl: "Suma powtórzeń", unit: "powt." },
-    { key: "totalVolumeKg", labelPl: "Objętość (z obciążeniem)", unit: "kg" },
-  ],
-  TIMED: [{ key: "totalDurationSec", labelPl: "Łączny czas", unit: "s" }],
-  CARDIO: [
-    { key: "totalDistanceMeters", labelPl: "Dystans", unit: "m" },
-    { key: "totalDurationSec", labelPl: "Czas", unit: "s" },
-  ],
+  STRENGTH: "bestE1Rm",
+  BODYWEIGHT: "totalReps",
+  TIMED: "totalDurationSec",
+  CARDIO: "totalDistanceMeters",
 };
 
 const BODY_FIELDS: BodyMetricField[] = [
@@ -68,17 +108,20 @@ const BODY_FIELDS: BodyMetricField[] = [
   "thighCm",
 ];
 
-function formatShortDatePl(isoDate: string): string {
-  const parts = isoDate.split("-");
-  if (parts.length !== 3) return isoDate;
-  return `${parts[2]}.${parts[1]}`;
+function formatShortDate(isoDate: string, locale: Locale): string {
+  return formatIsoDate(isoDate, locale, {
+    day: "2-digit",
+    month: "2-digit",
+  });
 }
 
-function formatDurationPl(seconds: number): string {
-  if (seconds < 60) return `${seconds} s`;
+function formatDuration(seconds: number, t: ProgressMessages): string {
+  if (seconds < 60) return `${seconds} ${t.exercises.units.s}`;
   const mins = Math.floor(seconds / 60);
   const rem = seconds % 60;
-  return rem === 0 ? `${mins} min` : `${mins} min ${rem} s`;
+  return rem === 0
+    ? `${mins} ${t.exercises.units.min}`
+    : `${mins} ${t.exercises.units.min} ${rem} ${t.exercises.units.s}`;
 }
 
 function parseOptionalDecimal(raw: string): number | undefined {
@@ -113,12 +156,16 @@ export function ProgressClient({
   initialMetrics,
   defaultDate,
 }: ProgressClientProps) {
+  const { locale } = useLocale();
+  const t = getProgressMessages(locale);
+  const metricOptions = getExerciseMetricOptions(t);
+
   const [progress, setProgress] =
     useState<ExerciseProgressDto>(initialProgress);
   const [exerciseMetricKey, setExerciseMetricKey] =
     useState<ExerciseChartMetricKey>(() => {
       const setType = initialProgress.selectedExercise?.setType ?? "STRENGTH";
-      return EXERCISE_METRIC_OPTIONS[setType][0]!.key;
+      return DEFAULT_METRIC_KEY[setType];
     });
   const [isLoadingExercise, setIsLoadingExercise] = useState(false);
   const [exerciseError, setExerciseError] = useState<string | null>(null);
@@ -142,7 +189,7 @@ export function ProgressClient({
   const [metricSuccess, setMetricSuccess] = useState<string | null>(null);
 
   const selectedSetType = progress.selectedExercise?.setType ?? "STRENGTH";
-  const availableMetricTabs = EXERCISE_METRIC_OPTIONS[selectedSetType];
+  const availableMetricTabs = metricOptions[selectedSetType];
   const activeMetricOption =
     availableMetricTabs.find((m) => m.key === exerciseMetricKey) ??
     availableMetricTabs[0]!;
@@ -153,18 +200,18 @@ export function ProgressClient({
       if (val == null) return null;
       return {
         id: pt.sessionId,
-        label: formatShortDatePl(pt.localDate),
+        label: formatShortDate(pt.localDate, locale),
         value: val,
       };
     })
     .filter((pt): pt is TrendChartPoint => pt !== null);
 
   const activeBodyTrends = metricsSummary.trends[selectedBodyField];
-  const activeBodyMeta = BODY_METRIC_LABELS_PL[selectedBodyField];
+  const activeBodyMeta = getBodyMetricLabel(selectedBodyField, locale);
 
   const bodyChartPoints: TrendChartPoint[] = activeBodyTrends.map((pt) => ({
     id: pt.id,
-    label: formatShortDatePl(pt.recordedDate),
+    label: formatShortDate(pt.recordedDate, locale),
     value: pt.trendValue,
     secondaryValue: pt.value,
   }));
@@ -187,17 +234,15 @@ export function ProgressClient({
         | { ok: false; message: string };
       if (!res.ok || !body.ok) {
         setExerciseError(
-          !body.ok && body.message
-            ? body.message
-            : "Nie udało się pobrać danych ćwiczenia."
+          !body.ok && body.message ? body.message : t.exercises.loadError
         );
         return;
       }
       setProgress(body.data);
       const nextSetType = body.data.selectedExercise?.setType ?? "STRENGTH";
-      setExerciseMetricKey(EXERCISE_METRIC_OPTIONS[nextSetType][0]!.key);
+      setExerciseMetricKey(DEFAULT_METRIC_KEY[nextSetType]);
     } catch {
-      setExerciseError("Brak połączenia z serwerem. Spróbuj ponownie.");
+      setExerciseError(t.exercises.networkError);
     } finally {
       setIsLoadingExercise(false);
     }
@@ -231,9 +276,11 @@ export function ProgressClient({
 
     const parsed = BodyMetricInputSchema.safeParse(payload);
     if (!parsed.success) {
+      const firstMsg = parsed.error.issues[0]?.message;
       setMetricError(
-        parsed.error.issues[0]?.message ??
-          "Sprawdź poprawność wprowadzonych pomiarów ciała."
+        firstMsg
+          ? localizeErrorMessage(firstMsg, locale)
+          : t.form.validationFallback
       );
       return;
     }
@@ -250,9 +297,7 @@ export function ProgressClient({
         | { ok: false; message: string };
       if (!res.ok || !body.ok) {
         setMetricError(
-          !body.ok && body.message
-            ? body.message
-            : "Nie udało się zapisać pomiaru. Wpisane wartości pozostały w formularzu."
+          !body.ok && body.message ? body.message : t.form.saveError
         );
         return;
       }
@@ -264,11 +309,9 @@ export function ProgressClient({
       setHipsInput("");
       setArmInput("");
       setThighInput("");
-      setMetricSuccess("Zapisano nowy pomiar ciała.");
+      setMetricSuccess(t.form.saveSuccess);
     } catch {
-      setMetricError(
-        "Brak połączenia z serwerem. Wpisane wartości pozostały w formularzu."
-      );
+      setMetricError(t.form.saveNetworkError);
     } finally {
       setIsSavingMetric(false);
     }
@@ -288,33 +331,38 @@ export function ProgressClient({
         | { ok: false; message: string };
       if (!res.ok || !body.ok) {
         setMetricError(
-          !body.ok && body.message
-            ? body.message
-            : "Nie udało się usunąć pomiaru."
+          !body.ok && body.message ? body.message : t.form.deleteError
         );
         return;
       }
       await refreshBodyMetrics();
-      setMetricSuccess("Usunięto wybrany pomiar.");
+      setMetricSuccess(t.form.deleteSuccess);
     } catch {
-      setMetricError("Brak połączenia z serwerem. Spróbuj ponownie.");
+      setMetricError(t.exercises.networkError);
     } finally {
       setDeletingId(null);
     }
   }
 
   const exerciseChartAriaLabel = progress.selectedExercise
-    ? `Wykres postępu dla ćwiczenia ${progress.selectedExercise.namePl}: ${activeMetricOption.labelPl}. Liczba punktów: ${exerciseChartPoints.length}.`
-    : "Wykres postępu ćwiczenia";
+    ? t.exercises.chartAriaLabel(
+        progress.selectedExercise.namePl,
+        activeMetricOption.label,
+        exerciseChartPoints.length
+      )
+    : t.exercises.chartAriaLabelFallback;
 
-  const bodyChartAriaLabel = `Wykres pomiarów (${activeBodyMeta.labelPl}) z 7-dniową średnią kroczącą. Liczba pomiarów: ${bodyChartPoints.length}.`;
+  const bodyChartAriaLabel = t.body.chartAriaLabel(
+    activeBodyMeta.label,
+    bodyChartPoints.length
+  );
 
   return (
     <div className="flex flex-col gap-6 pb-8">
       <EditorialHeader
-        eyebrow="Horyzont Postępów"
-        title="Postępy i pomiary"
-        lead="Spokojny podgląd rekordów osobistych, szacowanego 1RM oraz 7-dniowego trendu ciała — bez codziennego szumu."
+        eyebrow={t.header.eyebrow}
+        title={t.header.title}
+        lead={t.header.lead}
       />
 
       {/* SECTION 1: Exercise Progression & PRs */}
@@ -332,13 +380,13 @@ export function ProgressClient({
               <TrendingUp className="h-5 w-5 text-primary" aria-hidden="true" />
               <div>
                 <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-terracotta">
-                  Elewacja siły · model Epleya
+                  {t.exercises.eyebrow}
                 </p>
                 <h2
                   id="progress-exercises-heading"
                   className="font-display text-xl font-bold tracking-[-0.02em] text-ink"
                 >
-                  Progres w ćwiczeniach
+                  {t.exercises.heading}
                 </h2>
               </div>
             </div>
@@ -350,7 +398,7 @@ export function ProgressClient({
                 htmlFor="exercise-select"
                 className="text-sm font-medium text-ink"
               >
-                Wybierz ćwiczenie
+                {t.exercises.selectLabel}
               </label>
               <EditorialSelect
                 id="exercise-select"
@@ -361,7 +409,7 @@ export function ProgressClient({
                 {progress.exercises.map((ex) => (
                   <option key={ex.id} value={ex.id}>
                     {ex.sessionCount > 0
-                      ? `${ex.namePl} (${ex.sessionCount} ses.)`
+                      ? `${ex.namePl} (${ex.sessionCount} ${t.exercises.sessionsAbbr})`
                       : ex.namePl}
                   </option>
                 ))}
@@ -371,7 +419,7 @@ export function ProgressClient({
             {availableMetricTabs.length > 1 ? (
               <div
                 role="group"
-                aria-label="Metryka wykresu ćwiczenia"
+                aria-label={t.exercises.metricGroupAriaLabel}
                 className="flex flex-wrap gap-2 lg:col-span-6 lg:justify-end"
               >
                 {availableMetricTabs.map((tab) => {
@@ -388,7 +436,7 @@ export function ProgressClient({
                           : "border-border-subtle bg-canvas text-ink hover:border-primary hover:bg-accent-soft"
                       }`}
                     >
-                      {tab.labelPl}
+                      {tab.label}
                     </button>
                   );
                 })}
@@ -404,56 +452,56 @@ export function ProgressClient({
             points={exerciseChartPoints}
             unit={activeMetricOption.unit}
             ariaLabel={exerciseChartAriaLabel}
-            primarySeriesLabelPl={activeMetricOption.labelPl}
-            emptyMessagePl="Komnata czeka na pierwszy ślad — zapisz pierwszy trening z tym ćwiczeniem, aby zobaczyć krzywą postępu."
+            primarySeriesLabelPl={activeMetricOption.label}
+            emptyMessagePl={t.exercises.emptyChart}
           />
 
           {/* PR Summary Strip */}
           <div className="pt-1">
             <div className="mb-2.5 flex items-center gap-1.5 font-mono text-xs font-medium uppercase tracking-[0.1em] text-muted">
               <Award className="h-4 w-4 text-brass" aria-hidden="true" />
-              <span>Rekordy osobiste (PR)</span>
+              <span>{t.prs.heading}</span>
             </div>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {selectedSetType === "STRENGTH" ? (
                 <>
                   <div className="rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
                     <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
-                      Szac. 1RM (Epley)
+                      {t.prs.est1Rm}
                     </p>
                     <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
                       {progress.prs.bestE1Rm != null
-                        ? `${progress.prs.bestE1Rm} kg`
+                        ? `${progress.prs.bestE1Rm} ${t.exercises.units.kg}`
                         : "—"}
                     </p>
                   </div>
                   <div className="rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
                     <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
-                      Maks. ciężar
+                      {t.prs.maxWeight}
                     </p>
                     <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
                       {progress.prs.maxWeightKg != null
-                        ? `${progress.prs.maxWeightKg} kg`
+                        ? `${progress.prs.maxWeightKg} ${t.exercises.units.kg}`
                         : "—"}
                     </p>
                   </div>
                   <div className="rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
                     <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
-                      Najlepsza objętość
+                      {t.prs.bestVolume}
                     </p>
                     <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
                       {progress.prs.bestVolumeKg != null
-                        ? `${progress.prs.bestVolumeKg} kg`
+                        ? `${progress.prs.bestVolumeKg} ${t.exercises.units.kg}`
                         : "—"}
                     </p>
                   </div>
                   <div className="rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
                     <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
-                      Maks. powtórzeń
+                      {t.prs.maxReps}
                     </p>
                     <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
                       {progress.prs.maxReps != null
-                        ? `${progress.prs.maxReps} powt.`
+                        ? `${progress.prs.maxReps} ${t.exercises.units.reps}`
                         : "—"}
                     </p>
                   </div>
@@ -462,21 +510,21 @@ export function ProgressClient({
                 <>
                   <div className="col-span-1 sm:col-span-2 rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
                     <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
-                      Maks. powtórzeń
+                      {t.prs.maxReps}
                     </p>
                     <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
                       {progress.prs.maxReps != null
-                        ? `${progress.prs.maxReps} powt.`
+                        ? `${progress.prs.maxReps} ${t.exercises.units.reps}`
                         : "—"}
                     </p>
                   </div>
                   <div className="col-span-1 sm:col-span-2 rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
                     <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
-                      Maks. ciężar dod.
+                      {t.prs.maxAddedWeight}
                     </p>
                     <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
                       {progress.prs.maxWeightKg != null
-                        ? `${progress.prs.maxWeightKg} kg`
+                        ? `${progress.prs.maxWeightKg} ${t.exercises.units.kg}`
                         : "—"}
                     </p>
                   </div>
@@ -484,11 +532,11 @@ export function ProgressClient({
               ) : selectedSetType === "TIMED" ? (
                 <div className="col-span-2 sm:col-span-4 rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
                   <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
-                    Najdłuższa seria
+                    {t.prs.longestSet}
                   </p>
                   <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
                     {progress.prs.bestDurationSec != null
-                      ? formatDurationPl(progress.prs.bestDurationSec)
+                      ? formatDuration(progress.prs.bestDurationSec, t)
                       : "—"}
                   </p>
                 </div>
@@ -496,21 +544,21 @@ export function ProgressClient({
                 <>
                   <div className="col-span-1 sm:col-span-2 rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
                     <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
-                      Najlepszy dystans
+                      {t.prs.bestDistance}
                     </p>
                     <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
                       {progress.prs.bestDistanceMeters != null
-                        ? `${progress.prs.bestDistanceMeters} m`
+                        ? `${progress.prs.bestDistanceMeters} ${t.exercises.units.m}`
                         : "—"}
                     </p>
                   </div>
                   <div className="col-span-1 sm:col-span-2 rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
                     <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
-                      Najdłuższy czas
+                      {t.prs.longestTime}
                     </p>
                     <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
                       {progress.prs.bestDurationSec != null
-                        ? formatDurationPl(progress.prs.bestDurationSec)
+                        ? formatDuration(progress.prs.bestDurationSec, t)
                         : "—"}
                     </p>
                   </div>
@@ -524,10 +572,10 @@ export function ProgressClient({
               <table className="w-full text-left text-xs tabular-nums">
                 <thead className="border-b border-hairline bg-subtle font-mono uppercase tracking-[0.08em] text-muted">
                   <tr>
-                    <th className="px-3.5 py-2.5 font-medium">Data</th>
-                    <th className="px-3.5 py-2.5 font-medium">Serie</th>
-                    <th className="px-3.5 py-2.5 font-medium">Wynik</th>
-                    <th className="px-3.5 py-2.5 font-medium">Szczegóły</th>
+                    <th className="px-3.5 py-2.5 font-medium">{t.table.date}</th>
+                    <th className="px-3.5 py-2.5 font-medium">{t.table.sets}</th>
+                    <th className="px-3.5 py-2.5 font-medium">{t.table.result}</th>
+                    <th className="px-3.5 py-2.5 font-medium">{t.table.details}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline bg-canvas">
@@ -542,19 +590,22 @@ export function ProgressClient({
                       <td className="px-3.5 py-2.5 font-mono font-semibold text-ink">
                         {selectedSetType === "STRENGTH"
                           ? row.bestE1Rm != null
-                            ? `e1RM ${row.bestE1Rm} kg`
+                            ? `e1RM ${row.bestE1Rm} ${t.exercises.units.kg}`
                             : "—"
                           : selectedSetType === "CARDIO"
-                            ? `${row.totalDistanceMeters} m`
+                            ? `${row.totalDistanceMeters} ${t.exercises.units.m}`
                             : selectedSetType === "TIMED"
-                              ? formatDurationPl(row.totalDurationSec)
-                              : `${row.totalReps} powt.`}
+                              ? formatDuration(row.totalDurationSec, t)
+                              : `${row.totalReps} ${t.exercises.units.reps}`}
                       </td>
                       <td className="px-3.5 py-2.5 text-muted">
                         {selectedSetType === "STRENGTH"
-                          ? `maks. ${row.maxWeightKg ?? 0} kg · obj. ${row.totalVolumeKg} kg`
+                          ? t.table.strengthDetails(
+                              row.maxWeightKg ?? 0,
+                              row.totalVolumeKg
+                            )
                           : selectedSetType === "CARDIO"
-                            ? formatDurationPl(row.totalDurationSec)
+                            ? formatDuration(row.totalDurationSec, t)
                             : row.sessionTitlePl}
                       </td>
                     </tr>
@@ -581,24 +632,23 @@ export function ProgressClient({
               <Scale className="h-5 w-5 text-terracotta" aria-hidden="true" />
               <div>
                 <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-terracotta">
-                  Spokojny trend ciała
+                  {t.body.eyebrow}
                 </p>
                 <h2
                   id="progress-body-heading"
                   className="font-display text-xl font-bold tracking-[-0.02em] text-ink"
                 >
-                  Masa ciała i obwody
+                  {t.body.heading}
                 </h2>
               </div>
             </div>
             <p className="text-sm leading-relaxed text-muted">
-              Średnia krocząca z 7 dni spokojnie wygładza codzienne wahania
-              nawodnienia.
+              {t.body.lead}
             </p>
 
             <div
               role="group"
-              aria-label="Wybierz pomiar ciała do wykresu"
+              aria-label={t.body.selectGroupAriaLabel}
               className="flex flex-wrap gap-2"
             >
               {BODY_FIELDS.map((field) => {
@@ -615,7 +665,7 @@ export function ProgressClient({
                         : "border-border-subtle bg-canvas text-ink hover:border-primary hover:bg-accent-soft"
                     }`}
                   >
-                    {BODY_METRIC_LABELS_PL[field].labelPl}
+                    {getBodyMetricLabel(field, locale).label}
                   </button>
                 );
               })}
@@ -624,7 +674,7 @@ export function ProgressClient({
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas p-3.5">
                 <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
-                  Ostatni pomiar
+                  {t.body.latestLabel}
                 </p>
                 <p className="mt-1 font-mono text-xl font-bold text-ink tabular-nums">
                   {latestBodyPoint
@@ -634,7 +684,7 @@ export function ProgressClient({
               </div>
               <div className="rounded-[var(--ui-radius-sm)] border border-hairline border-t-2 border-t-brass bg-canvas p-3.5">
                 <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
-                  Trend 7-dniowy
+                  {t.body.trend7dLabel}
                 </p>
                 <p className="mt-1 font-mono text-xl font-bold text-primary tabular-nums">
                   {latestBodyPoint
@@ -648,26 +698,31 @@ export function ProgressClient({
               points={bodyChartPoints}
               unit={activeBodyMeta.unit}
               ariaLabel={bodyChartAriaLabel}
-              primarySeriesLabelPl="Trend 7-dniowy"
-              secondarySeriesLabelPl="Pomiar dnia"
-              emptyMessagePl={`Brak zapisanych pomiarów dla kategorii „${activeBodyMeta.labelPl}”. Dodaj pierwszy wpis obok.`}
+              primarySeriesLabelPl={t.body.trend7dLabel}
+              secondarySeriesLabelPl={t.body.dailyReadingLabel}
+              emptyMessagePl={t.body.emptyChart(activeBodyMeta.label)}
             />
 
             {/* Recent measurements list */}
             {metricsSummary.metrics.length > 0 ? (
               <div className="mt-2 flex flex-col gap-2.5 border-t border-hairline pt-4">
                 <h3 className="font-mono text-xs font-medium uppercase tracking-[0.1em] text-muted">
-                  Historia pomiarów
+                  {t.body.historyHeading}
                 </h3>
                 <ul className="flex flex-col gap-2">
                   {[...metricsSummary.metrics].reverse().map((m) => {
                     const parts: string[] = [];
                     if (m.weightKg != null) parts.push(`${m.weightKg} kg`);
-                    if (m.waistCm != null) parts.push(`talia ${m.waistCm} cm`);
-                    if (m.chestCm != null) parts.push(`klatka ${m.chestCm} cm`);
-                    if (m.hipsCm != null) parts.push(`biodra ${m.hipsCm} cm`);
-                    if (m.armCm != null) parts.push(`ramię ${m.armCm} cm`);
-                    if (m.thighCm != null) parts.push(`udo ${m.thighCm} cm`);
+                    if (m.waistCm != null)
+                      parts.push(`${t.body.summaryLabels.waist} ${m.waistCm} cm`);
+                    if (m.chestCm != null)
+                      parts.push(`${t.body.summaryLabels.chest} ${m.chestCm} cm`);
+                    if (m.hipsCm != null)
+                      parts.push(`${t.body.summaryLabels.hips} ${m.hipsCm} cm`);
+                    if (m.armCm != null)
+                      parts.push(`${t.body.summaryLabels.arm} ${m.armCm} cm`);
+                    if (m.thighCm != null)
+                      parts.push(`${t.body.summaryLabels.thigh} ${m.thighCm} cm`);
                     return (
                       <li
                         key={m.id}
@@ -685,7 +740,7 @@ export function ProgressClient({
                           type="button"
                           onClick={() => void handleDeleteMetric(m.id)}
                           disabled={deletingId === m.id}
-                          aria-label={`Usuń pomiar z dnia ${m.recordedDate}`}
+                          aria-label={t.body.deleteAriaLabel(m.recordedDate)}
                           className={`inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--ui-radius-sm)] border border-border-subtle bg-surface text-muted transition-colors hover:border-danger hover:bg-danger-bg hover:text-danger disabled:opacity-50 ${FOCUS_RING_CLASS}`}
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -711,8 +766,8 @@ export function ProgressClient({
             className="flex flex-col gap-4"
           >
             <SectionHeading
-              eyebrow="Nowy wpis"
-              title="Dodaj nowy pomiar"
+              eyebrow={t.form.eyebrow}
+              title={t.form.heading}
               as="h3"
             />
 
@@ -729,7 +784,7 @@ export function ProgressClient({
                 htmlFor="metric-date"
                 className="text-xs font-medium text-muted"
               >
-                Data pomiaru
+                {t.form.dateLabel}
               </label>
               <EditorialInput
                 id="metric-date"
@@ -746,13 +801,13 @@ export function ProgressClient({
                   htmlFor="metric-weight"
                   className="text-xs font-medium text-muted"
                 >
-                  Masa ciała (kg)
+                  {t.form.fields.weightKg.label}
                 </label>
                 <EditorialInput
                   id="metric-weight"
                   type="text"
                   inputMode="decimal"
-                  placeholder="np. 74.5"
+                  placeholder={t.form.fields.weightKg.placeholder}
                   value={weightInput}
                   onChange={(e) => setWeightInput(e.target.value)}
                   className="tabular-nums"
@@ -764,13 +819,13 @@ export function ProgressClient({
                   htmlFor="metric-waist"
                   className="text-xs font-medium text-muted"
                 >
-                  Talia (cm)
+                  {t.form.fields.waistCm.label}
                 </label>
                 <EditorialInput
                   id="metric-waist"
                   type="text"
                   inputMode="decimal"
-                  placeholder="np. 80.0"
+                  placeholder={t.form.fields.waistCm.placeholder}
                   value={waistInput}
                   onChange={(e) => setWaistInput(e.target.value)}
                   className="tabular-nums"
@@ -782,13 +837,13 @@ export function ProgressClient({
                   htmlFor="metric-chest"
                   className="text-xs font-medium text-muted"
                 >
-                  Klatka (cm)
+                  {t.form.fields.chestCm.label}
                 </label>
                 <EditorialInput
                   id="metric-chest"
                   type="text"
                   inputMode="decimal"
-                  placeholder="np. 98.0"
+                  placeholder={t.form.fields.chestCm.placeholder}
                   value={chestInput}
                   onChange={(e) => setChestInput(e.target.value)}
                   className="tabular-nums"
@@ -800,13 +855,13 @@ export function ProgressClient({
                   htmlFor="metric-hips"
                   className="text-xs font-medium text-muted"
                 >
-                  Biodra (cm)
+                  {t.form.fields.hipsCm.label}
                 </label>
                 <EditorialInput
                   id="metric-hips"
                   type="text"
                   inputMode="decimal"
-                  placeholder="np. 96.0"
+                  placeholder={t.form.fields.hipsCm.placeholder}
                   value={hipsInput}
                   onChange={(e) => setHipsInput(e.target.value)}
                   className="tabular-nums"
@@ -818,13 +873,13 @@ export function ProgressClient({
                   htmlFor="metric-arm"
                   className="text-xs font-medium text-muted"
                 >
-                  Ramię (cm)
+                  {t.form.fields.armCm.label}
                 </label>
                 <EditorialInput
                   id="metric-arm"
                   type="text"
                   inputMode="decimal"
-                  placeholder="np. 34.0"
+                  placeholder={t.form.fields.armCm.placeholder}
                   value={armInput}
                   onChange={(e) => setArmInput(e.target.value)}
                   className="tabular-nums"
@@ -836,13 +891,13 @@ export function ProgressClient({
                   htmlFor="metric-thigh"
                   className="text-xs font-medium text-muted"
                 >
-                  Udo (cm)
+                  {t.form.fields.thighCm.label}
                 </label>
                 <EditorialInput
                   id="metric-thigh"
                   type="text"
                   inputMode="decimal"
-                  placeholder="np. 56.0"
+                  placeholder={t.form.fields.thighCm.placeholder}
                   value={thighInput}
                   onChange={(e) => setThighInput(e.target.value)}
                   className="tabular-nums"
@@ -856,7 +911,7 @@ export function ProgressClient({
               disabled={isSavingMetric}
               className="mt-1 w-full"
             >
-              {isSavingMetric ? "Zapisywanie..." : "Zapisz pomiar"}
+              {isSavingMetric ? t.form.submitting : t.form.submit}
             </ActionButton>
           </form>
         </EditorialSurface>

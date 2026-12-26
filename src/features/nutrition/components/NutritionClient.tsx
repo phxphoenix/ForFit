@@ -24,6 +24,13 @@ import {
   GENERATED_ASSETS,
 } from "@/components/ui/theme-constants";
 import type { DailyNutritionSummaryDto } from "@/features/nutrition/contracts";
+import { useLocale } from "@/lib/i18n/client";
+import { toIntlLocale, type Locale } from "@/lib/i18n/config";
+import { formatIsoDate } from "@/lib/i18n/format";
+import {
+  formatNutritionEntryCount,
+  getNutritionMessages,
+} from "@/lib/i18n/messages/nutrition";
 
 type NutritionClientProps = {
   initialSummary: DailyNutritionSummaryDto;
@@ -38,9 +45,9 @@ type ApiResponseShape =
       fieldErrors?: Record<string, string[]>;
     };
 
-function formatTimePl(isoTimestamp: string): string {
+function formatTime(isoTimestamp: string, locale: Locale): string {
   try {
-    return new Intl.DateTimeFormat("pl-PL", {
+    return new Intl.DateTimeFormat(toIntlLocale(locale), {
       hour: "2-digit",
       minute: "2-digit",
     }).format(new Date(isoTimestamp));
@@ -49,34 +56,16 @@ function formatTimePl(isoTimestamp: string): string {
   }
 }
 
-function formatDatePl(isoDate: string): string {
+function formatDateHeading(isoDate: string, locale: Locale): string {
   try {
-    const parts = isoDate.split("-").map(Number);
-    const dt = new Date(
-      Date.UTC(parts[0] ?? 2026, (parts[1] ?? 1) - 1, parts[2] ?? 1)
-    );
-    return new Intl.DateTimeFormat("pl-PL", {
+    return formatIsoDate(isoDate, locale, {
       weekday: "long",
       day: "numeric",
       month: "long",
-      timeZone: "UTC",
-    }).format(dt);
+    });
   } catch {
     return isoDate;
   }
-}
-
-function formatEntryCountPl(count: number): string {
-  const abs = Math.abs(Math.trunc(count));
-  const mod10 = abs % 10;
-  const mod100 = abs % 100;
-  if (abs === 1) {
-    return `${abs} wpis`;
-  }
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
-    return `${abs} wpisy`;
-  }
-  return `${abs} wpisów`;
 }
 
 function parseOptionalInt(raw: string): number | undefined {
@@ -96,6 +85,9 @@ function parseOptionalFloat(raw: string): number | undefined {
 }
 
 export function NutritionClient({ initialSummary }: NutritionClientProps) {
+  const { locale } = useLocale();
+  const t = getNutritionMessages(locale);
+
   const [summary, setSummary] =
     useState<DailyNutritionSummaryDto>(initialSummary);
   const [kcalInput, setKcalInput] = useState("");
@@ -114,9 +106,9 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
     return (
       <div className="flex flex-col gap-6 pb-8">
         <EditorialHeader
-          eyebrow="Cysterna i Białko"
-          title="Żywienie i nawodnienie"
-          lead="Opcjonalny dziennik wody i makroskładników."
+          eyebrow={t.header.eyebrow}
+          title={t.header.title}
+          lead={t.header.disabledLead}
         />
 
         <EditorialSurface
@@ -137,12 +129,10 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                   id="nutrition-disabled-heading"
                   className="font-display text-lg font-bold tracking-[-0.015em] text-ink"
                 >
-                  Moduł żywienia i nawodnienia jest wyłączony w ustawieniach
+                  {t.disabled.heading}
                 </h2>
                 <p className="max-w-[60ch] text-sm leading-relaxed text-muted">
-                  Twoje wcześniejsze wpisy są bezpiecznie zachowane w historii.
-                  Możesz włączyć ten moduł ponownie w dowolnym momencie bez
-                  utraty danych.
+                  {t.disabled.description}
                 </p>
               </div>
             </div>
@@ -150,7 +140,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
             <div>
               <EditorialLinkButton href="/ustawienia" variant="primary">
                 <Settings className="h-4 w-4" aria-hidden="true" />
-                Przejdź do ustawień
+                {t.disabled.goToSettings}
               </EditorialLinkButton>
             </div>
           </section>
@@ -206,7 +196,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
           ? Object.values(failure.fieldErrors)[0]?.[0]
           : undefined;
         setErrorMessage(
-          firstFieldErr ?? failure.message ?? "Nie udało się zapisać wpisu."
+          firstFieldErr ?? failure.message ?? t.errors.saveFailed
         );
         return false;
       }
@@ -215,7 +205,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
       setStatusMessage(successMsg);
       return true;
     } catch {
-      setErrorMessage("Brak połączenia z serwerem. Spróbuj ponownie.");
+      setErrorMessage(t.errors.networkError);
       return false;
     } finally {
       if (kind === "water") {
@@ -249,16 +239,14 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
       const body = (await res.json()) as ApiResponseShape;
       if (!res.ok || !body.ok) {
         const failure = body as Extract<ApiResponseShape, { ok: false }>;
-        setErrorMessage(
-          failure.message ?? "Nie udało się usunąć wybranego wpisu."
-        );
+        setErrorMessage(failure.message ?? t.errors.deleteFailed);
         return;
       }
 
       setSummary(body.data);
       setStatusMessage(successMsg);
     } catch {
-      setErrorMessage("Brak połączenia z serwerem. Spróbuj ponownie.");
+      setErrorMessage(t.errors.networkError);
     } finally {
       setDeletingEntryId(null);
     }
@@ -268,7 +256,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
     if (isBusy) return;
     await submitNutritionPayload(
       { logDate: summary.logDate, waterMl: amountMl },
-      `Dodano +${amountMl} ml wody.`,
+      t.hydration.addedSuccess(amountMl),
       "water"
     );
   }
@@ -279,18 +267,14 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
     await deleteEntry(
       "hydration",
       latest.id,
-      `Cofnięto ostatni wpis wody (+${latest.waterMl} ml).`
+      t.hydration.undoSuccess(latest.waterMl)
     );
   }
 
   async function handleUndoNutrition() {
     const latest = summary.nutritionEntries[0];
     if (!latest || isBusy) return;
-    await deleteEntry(
-      "nutrition",
-      latest.id,
-      "Cofnięto ostatni wpis żywieniowy."
-    );
+    await deleteEntry("nutrition", latest.id, t.macros.undoSuccess);
   }
 
   async function handleMacroSubmit(e: FormEvent<HTMLFormElement>) {
@@ -309,7 +293,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
       Number.isNaN(carbsG) ||
       Number.isNaN(fatG)
     ) {
-      setErrorMessage("Wpisz poprawne wartości liczbowe.");
+      setErrorMessage(t.errors.invalidNumbers);
       return;
     }
 
@@ -319,9 +303,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
       (carbsG ?? 0) <= 0 &&
       (fatG ?? 0) <= 0
     ) {
-      setErrorMessage(
-        "Podaj co najmniej jedną wartość kalorii lub makroskładnika większą od 0."
-      );
+      setErrorMessage(t.errors.emptyMacro);
       return;
     }
 
@@ -334,7 +316,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
         ...(fatG !== undefined ? { fatG } : {}),
         ...(notePl ? { notePl } : {}),
       },
-      "Zapisano wpis żywieniowy.",
+      t.macros.savedSuccess,
       "macros"
     );
 
@@ -350,9 +332,9 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
   return (
     <div className="flex flex-col gap-6 pb-8">
       <EditorialHeader
-        eyebrow="Cysterna i Białko"
-        title="Żywienie i nawodnienie"
-        lead={`Proste notowanie bez liczenia każdej kalorii · ${formatDatePl(summary.logDate)}`}
+        eyebrow={t.header.eyebrow}
+        title={t.header.title}
+        lead={t.header.lead(formatDateHeading(summary.logDate, locale))}
       />
 
       {errorMessage ? (
@@ -380,13 +362,13 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                 <Droplets className="h-5 w-5 text-primary" aria-hidden="true" />
                 <div>
                   <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-terracotta">
-                    Cysterna Carlo Scarpy
+                    {t.hydration.eyebrow}
                   </p>
                   <h2
                     id="hydration-section-heading"
                     className="font-display text-xl font-bold tracking-[-0.02em] text-ink"
                   >
-                    Nawodnienie
+                    {t.hydration.heading}
                   </h2>
                 </div>
               </div>
@@ -394,12 +376,12 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                 {waterGoalMet ? (
                   <EditorialBadge tone="ok" className="tabular-nums">
                     {waterSurplusMl > 0
-                      ? `Cel +${waterSurplusMl} ml`
-                      : "Cel osiągnięty"}
+                      ? t.hydration.goalSurplus(waterSurplusMl)
+                      : t.hydration.goalMet}
                   </EditorialBadge>
                 ) : (
                   <EditorialBadge tone="neutral" className="tabular-nums">
-                    {waterPercent}% celu
+                    {t.hydration.percentOfGoal(waterPercent)}
                   </EditorialBadge>
                 )}
               </div>
@@ -408,7 +390,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
             {/* Photographic Travertine Water Cistern */}
             <div
               role="progressbar"
-              aria-label="Postęp nawodnienia"
+              aria-label={t.hydration.progressAriaLabel}
               aria-valuemin={0}
               aria-valuemax={summary.waterGoalMl}
               aria-valuenow={Math.min(
@@ -457,7 +439,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                     <span className="rounded-[var(--ui-radius-sm)] border border-status-ok-border bg-status-ok-bg px-2 py-0.5 font-mono text-xs font-bold text-status-ok tabular-nums">
                       {waterSurplusMl > 0
                         ? `+${waterSurplusMl} ml`
-                        : "Cel osiągnięty"}
+                        : t.hydration.goalMet}
                     </span>
                   ) : null}
                 </div>
@@ -502,10 +484,10 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                 variant="quiet"
                 disabled={summary.hydrationEntries.length === 0 || isBusy}
                 onClick={() => void handleUndoWater()}
-                aria-label="Cofnij ostatni wpis wody"
+                aria-label={t.hydration.undoAriaLabel}
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                Cofnij
+                {t.hydration.undo}
               </ActionButton>
             </div>
 
@@ -513,15 +495,18 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
             <div className="mt-1 flex flex-col gap-2 border-t border-hairline pt-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-mono text-xs font-medium uppercase tracking-[0.1em] text-muted">
-                  Dzisiejsze porcje wody
+                  {t.hydration.entriesHeading}
                 </h3>
                 <span className="font-mono text-xs text-muted tabular-nums">
-                  {formatEntryCountPl(summary.hydrationEntries.length)}
+                  {formatNutritionEntryCount(
+                    summary.hydrationEntries.length,
+                    locale
+                  )}
                 </span>
               </div>
               {summary.hydrationEntries.length === 0 ? (
                 <p className="text-sm text-muted">
-                  Cysterna czeka na pierwszą szklankę wody.
+                  {t.hydration.empty}
                 </p>
               ) : (
                 <ul className="flex flex-col gap-2">
@@ -532,10 +517,10 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                     >
                       <div className="flex items-baseline gap-2.5">
                         <span className="font-mono text-sm font-semibold text-ink tabular-nums">
-                          +{entry.waterMl} ml wody
+                          {t.hydration.entryLabel(entry.waterMl)}
                         </span>
                         <span className="font-mono text-xs text-muted tabular-nums">
-                          {formatTimePl(entry.createdAt)}
+                          {formatTime(entry.createdAt, locale)}
                         </span>
                       </div>
                       <button
@@ -545,14 +530,14 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                           void deleteEntry(
                             "hydration",
                             entry.id,
-                            `Usunięto wpis wody (+${entry.waterMl} ml).`
+                            t.hydration.deleteSuccess(entry.waterMl)
                           )
                         }
-                        aria-label={`Usuń wpis wody +${entry.waterMl} ml`}
+                        aria-label={t.hydration.deleteAriaLabel(entry.waterMl)}
                         className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[var(--ui-radius-sm)] border border-border-subtle bg-surface px-3 text-xs font-semibold text-muted transition-colors hover:border-danger hover:bg-danger-bg hover:text-danger disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING_CLASS}`}
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Usuń
+                        {t.hydration.delete}
                       </button>
                     </li>
                   ))}
@@ -580,13 +565,13 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                 />
                 <div>
                   <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-terracotta">
-                    Rynna z trawertynu
+                    {t.macros.eyebrow}
                   </p>
                   <h2
                     id="macro-section-heading"
                     className="font-display text-xl font-bold tracking-[-0.02em] text-ink"
                   >
-                    Cel białka i makro
+                    {t.macros.heading}
                   </h2>
                 </div>
               </div>
@@ -601,8 +586,8 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                   {proteinGoalMet
                     ? proteinSurplusG > 0
                       ? `+${proteinSurplusG} g`
-                      : "Cel osiągnięty"
-                    : `${proteinPercent}% celu`}
+                      : t.hydration.goalMet
+                    : t.hydration.percentOfGoal(proteinPercent)}
                 </EditorialBadge>
               </div>
             </div>
@@ -611,7 +596,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
             <div className="flex flex-col gap-1.5">
               <div
                 role="progressbar"
-                aria-label="Postęp dziennego celu białka"
+                aria-label={t.macros.progressAriaLabel}
                 aria-valuemin={0}
                 aria-valuemax={summary.proteinGoalG}
                 aria-valuenow={Math.min(
@@ -646,7 +631,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                 <span>0 g</span>
                 <span>{proteinHalfGoal} g · ½</span>
                 <span className="font-semibold text-brass">
-                  {summary.proteinGoalG} g · cel
+                  {summary.proteinGoalG} g · {t.macros.goalMarker}
                 </span>
               </div>
             </div>
@@ -654,24 +639,24 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
             {/* Undo latest nutrition entry + macro totals */}
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-xs text-muted">
-                Podsumowanie dnia
+                {t.macros.daySummary}
               </span>
               <ActionButton
                 type="button"
                 variant="quiet"
                 disabled={summary.nutritionEntries.length === 0 || isBusy}
                 onClick={() => void handleUndoNutrition()}
-                aria-label="Cofnij ostatni wpis żywieniowy"
+                aria-label={t.macros.undoAriaLabel}
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                Cofnij
+                {t.macros.undo}
               </ActionButton>
             </div>
 
             <div className="grid grid-cols-4 gap-2 text-center tabular-nums">
               <div className="rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas px-2 py-2.5">
                 <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted">
-                  Kalorie
+                  {t.macros.totals.calories}
                 </p>
                 <p className="mt-0.5 font-mono text-sm font-bold text-ink">
                   {summary.totals.kcal}
@@ -679,7 +664,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
               </div>
               <div className="rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas px-2 py-2.5">
                 <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted">
-                  Białko
+                  {t.macros.totals.protein}
                 </p>
                 <p className="mt-0.5 font-mono text-sm font-bold text-ink">
                   {summary.totals.proteinG} g
@@ -687,7 +672,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
               </div>
               <div className="rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas px-2 py-2.5">
                 <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted">
-                  Węgle
+                  {t.macros.totals.carbs}
                 </p>
                 <p className="mt-0.5 font-mono text-sm font-bold text-ink">
                   {summary.totals.carbsG} g
@@ -695,7 +680,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
               </div>
               <div className="rounded-[var(--ui-radius-sm)] border border-hairline bg-canvas px-2 py-2.5">
                 <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted">
-                  Tłuszcze
+                  {t.macros.totals.fat}
                 </p>
                 <p className="mt-0.5 font-mono text-sm font-bold text-ink">
                   {summary.totals.fatG} g
@@ -715,7 +700,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                     htmlFor="nutrition-kcal"
                     className="text-xs font-medium text-muted"
                   >
-                    Kalorie (kcal)
+                    {t.macros.form.kcalLabel}
                   </label>
                   <EditorialInput
                     id="nutrition-kcal"
@@ -723,7 +708,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                     inputMode="numeric"
                     value={kcalInput}
                     onChange={(e) => setKcalInput(e.target.value)}
-                    placeholder="np. 450"
+                    placeholder={t.macros.form.kcalPlaceholder}
                     className="tabular-nums"
                   />
                 </div>
@@ -732,7 +717,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                     htmlFor="nutrition-protein"
                     className="text-xs font-medium text-muted"
                   >
-                    Białko (g)
+                    {t.macros.form.proteinLabel}
                   </label>
                   <EditorialInput
                     id="nutrition-protein"
@@ -740,7 +725,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                     inputMode="decimal"
                     value={proteinInput}
                     onChange={(e) => setProteinInput(e.target.value)}
-                    placeholder="np. 32"
+                    placeholder={t.macros.form.proteinPlaceholder}
                     className="tabular-nums"
                   />
                 </div>
@@ -749,7 +734,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                     htmlFor="nutrition-carbs"
                     className="text-xs font-medium text-muted"
                   >
-                    Węglowodany (g)
+                    {t.macros.form.carbsLabel}
                   </label>
                   <EditorialInput
                     id="nutrition-carbs"
@@ -757,7 +742,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                     inputMode="decimal"
                     value={carbsInput}
                     onChange={(e) => setCarbsInput(e.target.value)}
-                    placeholder="np. 45"
+                    placeholder={t.macros.form.carbsPlaceholder}
                     className="tabular-nums"
                   />
                 </div>
@@ -766,7 +751,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                     htmlFor="nutrition-fat"
                     className="text-xs font-medium text-muted"
                   >
-                    Tłuszcze (g)
+                    {t.macros.form.fatLabel}
                   </label>
                   <EditorialInput
                     id="nutrition-fat"
@@ -774,7 +759,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                     inputMode="decimal"
                     value={fatInput}
                     onChange={(e) => setFatInput(e.target.value)}
-                    placeholder="np. 15"
+                    placeholder={t.macros.form.fatPlaceholder}
                     className="tabular-nums"
                   />
                 </div>
@@ -785,7 +770,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                   htmlFor="nutrition-note"
                   className="text-xs font-medium text-muted"
                 >
-                  Notatka (opcjonalnie)
+                  {t.macros.form.noteLabel}
                 </label>
                 <EditorialInput
                   id="nutrition-note"
@@ -793,7 +778,7 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                   maxLength={200}
                   value={noteInput}
                   onChange={(e) => setNoteInput(e.target.value)}
-                  placeholder="np. Koktajl białkowy lub obiad"
+                  placeholder={t.macros.form.notePlaceholder}
                 />
               </div>
 
@@ -804,7 +789,9 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                 className="w-full"
               >
                 <Flame className="h-4 w-4" aria-hidden="true" />
-                {isSubmittingMacros ? "Zapisywanie..." : "Zapisz wpis"}
+                {isSubmittingMacros
+                  ? t.macros.form.submitting
+                  : t.macros.form.submit}
               </ActionButton>
             </form>
 
@@ -812,20 +799,24 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
             <div className="mt-1 flex flex-col gap-2 border-t border-hairline pt-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-mono text-xs font-medium uppercase tracking-[0.1em] text-muted">
-                  Posiłki i makroskładniki
+                  {t.macros.entriesHeading}
                 </h3>
                 <span className="font-mono text-xs text-muted tabular-nums">
-                  {formatEntryCountPl(summary.nutritionEntries.length)}
+                  {formatNutritionEntryCount(
+                    summary.nutritionEntries.length,
+                    locale
+                  )}
                 </span>
               </div>
               {summary.nutritionEntries.length === 0 ? (
                 <p className="text-sm text-muted">
-                  Brak dzisiejszych wpisów żywieniowych.
+                  {t.macros.empty}
                 </p>
               ) : (
                 <ul className="flex flex-col gap-2">
                   {summary.nutritionEntries.map((entry) => {
-                    const entryLabel = entry.notePl || "Szybki wpis makro";
+                    const entryLabel =
+                      entry.notePl || t.macros.defaultEntryLabel;
                     return (
                       <li
                         key={entry.id}
@@ -836,9 +827,11 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                             {entryLabel}
                           </span>
                           <span className="font-mono text-xs text-muted tabular-nums">
-                            {entry.kcal} kcal · B {entry.proteinG} g · W{" "}
-                            {entry.carbsG} g · T {entry.fatG} g ·{" "}
-                            {formatTimePl(entry.createdAt)}
+                            {entry.kcal} kcal · {t.macros.abbr.protein}{" "}
+                            {entry.proteinG} g · {t.macros.abbr.carbs}{" "}
+                            {entry.carbsG} g · {t.macros.abbr.fat}{" "}
+                            {entry.fatG} g ·{" "}
+                            {formatTime(entry.createdAt, locale)}
                           </span>
                         </div>
                         <button
@@ -848,14 +841,14 @@ export function NutritionClient({ initialSummary }: NutritionClientProps) {
                             void deleteEntry(
                               "nutrition",
                               entry.id,
-                              `Usunięto wpis żywieniowy: ${entryLabel}.`
+                              t.macros.deleteSuccess(entryLabel)
                             )
                           }
-                          aria-label={`Usuń wpis żywieniowy ${entryLabel}`}
+                          aria-label={t.macros.deleteAriaLabel(entryLabel)}
                           className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-[var(--ui-radius-sm)] border border-border-subtle bg-surface px-3 text-xs font-semibold text-muted transition-colors hover:border-danger hover:bg-danger-bg hover:text-danger disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING_CLASS}`}
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          Usuń
+                          {t.macros.delete}
                         </button>
                       </li>
                     );
